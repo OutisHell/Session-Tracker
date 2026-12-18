@@ -5,8 +5,8 @@
   "description": "Local development tools for Session Tracker",
   "scripts": {
     "preview": "node tools/preview.mjs",
-    "test": "npm run preview && node --test tools/release.test.mjs tools/install-smoke.test.mjs tools/board-ui.test.mjs",
-    "test:codex": "node --test tools/summary-cli.test.mjs",
+    "test": "npm run preview && node --test tools/release.spec.mjs tools/install-smoke.spec.mjs tools/board-ui.spec.mjs",
+    "test:codex": "node --test tools/summary-cli.spec.mjs",
     "art": "npm run preview && node tools/release-art.mjs",
     "archive": "node tools/build-release.mjs"
   },
