@@ -1,0 +1,217 @@
+{
+  "manifestVersion": 2,
+  "id": "session-kanban",
+  "name": "Session Tracker",
+  "version": "0.1.0",
+  "description": "Track agent sessions across Orca workspaces. Group related tasks, spot replies that need attention and review a local history of work.",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "session-kanban",
+        "title": "Session Tracker",
+        "icon": {
+          "path": "M3 4H21V20H3ZM9 4V20M15 4V20M5 8H7M11 8H13M17 8H19M5 12H7M11 12H13M5 16H7"
+        },
+        "entry": "ui/board.html",
+        "ui": "html",
+        "whenHidden": "keep"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "kanban-view",
+        "title": "Session Tracker",
+        "extensions": [
+          ".sessionboard"
+        ],
+        "entry": "ui/board.html",
+        "priority": "default",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "new-kanban",
+        "title": "Open Session Tracker",
+        "extension": ".sessionboard"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      },
+      {
+        "on": "workspace.changed"
+      },
+      {
+        "on": "agent.status.changed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "language",
+        "type": "string",
+        "title": "Board and summary language",
+        "enum": [
+          "ko",
+          "en",
+          "ja",
+          "zh-CN",
+          "es",
+          "pt-BR",
+          "ru",
+          "ar"
+        ],
+        "enumLabels": [
+          "한국어",
+          "English",
+          "日本語",
+          "简体中文",
+          "Español",
+          "Português (Brasil)",
+          "Русский",
+          "العربية"
+        ],
+        "default": "en"
+      },
+      {
+        "key": "registration",
+        "type": "string",
+        "title": "New sessions",
+        "description": "Start with manual registration. AI titles require the optional Codex setup.",
+        "enum": [
+          "manual",
+          "title",
+          "ai"
+        ],
+        "enumLabels": [
+          "Manual only",
+          "Use session titles",
+          "Let Codex summarize the goal"
+        ],
+        "default": "manual"
+      },
+      {
+        "key": "projectScope",
+        "type": "string",
+        "title": "Projects for automatic registration",
+        "enum": [
+          "all",
+          "include",
+          "exclude"
+        ],
+        "enumLabels": [
+          "All projects",
+          "Include selected projects",
+          "Exclude selected projects"
+        ],
+        "default": "all"
+      },
+      {
+        "key": "projectNames",
+        "type": "string",
+        "title": "Project names",
+        "description": "One per line. You can also choose them in Board settings.",
+        "default": "",
+        "maxLength": 4000,
+        "multiline": true
+      },
+      {
+        "key": "updateMode",
+        "type": "string",
+        "title": "When to replace the task title",
+        "description": "기본값은 보드에서 완료한 뒤 새 지시가 들어올 때만 설명을 갱신합니다. 수동 수정은 언제든 가능합니다.",
+        "enum": [
+          "keep",
+          "completed",
+          "ai"
+        ],
+        "enumLabels": [
+          "Keep the first title",
+          "After completion",
+          "When Codex detects a new goal"
+        ],
+        "default": "completed"
+      },
+      {
+        "key": "excludeBots",
+        "type": "boolean",
+        "title": "Hide bot sessions",
+        "description": "오르카가 봇으로 표시한 세션을 자동 등록과 선택 목록에서 제외하고 기존 봇 카드는 숨깁니다.",
+        "default": false
+      },
+      {
+        "key": "resumeDone",
+        "type": "boolean",
+        "title": "Reopen completed tasks when work resumes",
+        "default": true
+      },
+      {
+        "key": "completionReport",
+        "type": "boolean",
+        "title": "Request a summary on completion",
+        "description": "Sends a request to the selected local or remote session. This may consume account usage.",
+        "default": false
+      },
+      {
+        "key": "directChat",
+        "type": "boolean",
+        "title": "Jump to local chat tabs and stop responses",
+        "description": "Uses an internal Orca desktop connection. When off, local chats open at the workspace level.",
+        "default": false
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "terminal:send"
+    }
+  ],
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Session Tracker with four lanes of agent tasks across multiple workspaces"
+  },
+  "screenshots": [
+    {
+      "path": "assets/board.png",
+      "alt": "Tasks grouped by Review, Active, On hold and Done",
+      "caption": "Find sessions that need attention across projects."
+    },
+    {
+      "path": "assets/compact.png",
+      "alt": "Compact session list in dark mode",
+      "caption": "Switch to a compact list without losing the main actions."
+    },
+    {
+      "path": "assets/history.png",
+      "alt": "Timeline of a task with two completion reports",
+      "caption": "Review decisions and updates from each return to a task."
+    }
+  ]
+}

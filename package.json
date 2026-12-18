@@ -1,0 +1,16 @@
+{
+  "name": "orca-session-tracker",
+  "private": true,
+  "license": "MIT",
+  "description": "Local development tools for Session Tracker",
+  "scripts": {
+    "preview": "node tools/preview.mjs",
+    "test": "npm run preview && node --test tools/release.test.mjs tools/install-smoke.test.mjs tools/board-ui.test.mjs",
+    "test:codex": "node --test tools/summary-cli.test.mjs",
+    "art": "npm run preview && node tools/release-art.mjs",
+    "archive": "node tools/build-release.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

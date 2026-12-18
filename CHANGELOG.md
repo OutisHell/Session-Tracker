@@ -1,0 +1,18 @@
+# Release notes
+
+## 0.1.0
+
+First public package of Session Tracker.
+
+- Track local sessions and selected paired Orca servers in Kanban or list view. Toggle compact mode separately.
+- Group sessions, pin work, switch project profiles and move tasks between review, active, on hold and done.
+- Review timestamped events, save completion reports and restore archived tasks. Ask questions about selected journal entries with source links.
+- Start in manual mode. Set up Codex and optional global instructions from the board, and remove managed files before uninstalling.
+- Choose from eight interface languages. The community package opens in English.
+
+### Known limits
+
+- Windows is the tested host. Native folder selection is Windows-only. Local chat control, project thumbnails and some remote navigation use Orca desktop internals.
+- Background work may not be visible when the underlying agent exposes no activity. A response ending is distinct from a user marking the task done.
+- AI features depend on the user's own tools and account. The helper expects the default Codex home. Installing the plugin does not install any global helper until you choose it.
+- Do not run local development and community copies simultaneously against the same task folder.
