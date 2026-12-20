@@ -20,13 +20,14 @@ test('the public repository can be uploaded from its root, without compression, 
   assert.equal(defaults.completionReport,false)
   assert.equal(defaults.registration,'manual')
   assert.equal(defaults.language,'en')
-  assert.equal(defaults.directChat,false)
+  assert.equal(defaults.directChat,undefined)
   assert.match(await read('ui/board.html'),/data-welcome/)
   // Git checkouts can contain ignored build outputs. An extracted archive must be clean as-is.
   const entries=existsSync(join(root,'.git'))
     ? execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean)
     : (await readdir(root,{recursive:true,withFileTypes:true})).filter(e=>!e.isDirectory()).map(e=>relative(root,join(e.parentPath,e.name)).replaceAll('\\','/'))
   for(const path of ['orca-plugin.json','ui/board.html','tools/preview.mjs','tools/board-ui.spec.mjs','tools/build-release.mjs','package-lock.json']) assert.ok(entries.includes(path),path)
+  assert.equal(entries.includes('vendor/desktop.cjs'),false)
   for(const file of entries) {
     assert.ok((await lstat(join(root,file))).isFile(),file)
     assert.doesNotMatch(file,/^(?:\.orca\/|\.localize\/|plugin\/|release\/|node_modules\/|preview\.html)|\.(?:gz|zip|exe|node|log|state|history|archive|sessionboard|env)$/i,file)

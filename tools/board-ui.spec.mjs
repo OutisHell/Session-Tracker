@@ -874,7 +874,7 @@ test('list mode, update options, stop confirmation, single and filtered bulk rem
     await get('#search').fill('')
     const stop=get('[data-id="21b59d"] .stop-turn')
     await stop.click()
-    assert.match(await get('#review-info').textContent(),/현재 응답/)
+    assert.match(await get('#review-info').textContent(),/중단 신호/)
     await get('#review-cancel').click()
     await stop.click()
     await get('#review-accept').click()

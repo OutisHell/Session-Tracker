@@ -111,7 +111,6 @@ export function applyEvent(sessions, event) {
   if (next.since < session.since) return false
   if (next.since!==session.since || next.status!==session.status) {
     delete session.stopToken
-    delete session.control
   }
   // Status events omit the child list. Keep a live observation until a new
   // snapshot supersedes it, unless this is a different main turn.

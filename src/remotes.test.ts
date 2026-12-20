@@ -8,7 +8,14 @@ import {readTasks,register} from '../skill/task-tracker/scripts/tasks.mjs'
 async function setup(t) {
   const dir=await mkdtemp(join(tmpdir(),'tracker-remote-'))
   const handlers=new Map(),store=new Map(),calls=[],localCalls=[]
+  const options={down:false,reply:'',runtime:'A',block:null,opened:true,hostId:'runtime:mac'}
+  const opens=[]
   const host={grantedCapabilities:['terminal:send','agent:read','workspace:read','workspace:write'],events:{on(){}},panels:{handle:(k,fn)=>handlers.set(k,fn),post(){}},
+    host:{call:async (method,params)=>{
+      if (method==='workspace.list') return {workspaces:[{id:'ws',hostId:'local'},{id:'ws',hostId:options.hostId}]}
+      if (method==='workspace.open') { opens.push(params.workspaceId); return {opened:options.opened} }
+      throw new Error('Unexpected host method '+method)
+    }},
     storage:{get:k=>store.get(k),set:(k,v)=>store.set(k,v),delete:k=>store.delete(k)},
     settings:{get:k=>k==='excludeBots'?true:undefined}}
   const chat={orcaSessionId:'same',state:'done',stateStartedAt:1,paneKey:'structured-agent-session-same:leaf',displayName:'Remote chat'}
@@ -16,14 +23,6 @@ async function setup(t) {
   const tree={hostId:'local',worktreeId:'ws',repoId:'repo',repo:'Atlas',displayName:'dev'}
   const local={...tree,agents:[{...chat,displayName:'Local chat'}]}
   const mac={...tree,environment:{id:'mac'},address:{environment:'mac',worktree:'id:ws'},agents:[chat,term]}
-  const options={down:false,reply:'',runtime:'A',block:null,navigated:true}
-  const reveals=[]
-  const desktopConnect=async allowed=>({read:async (method,target)=>{
-    assert.ok(await allowed(true))
-    assert.equal(method,'terminal.reveal')
-    reveals.push(target)
-    return {reveal:{...target,...options.echo,navigated:options.navigated}}
-  }})
   const remoteRun=async (id,...args)=>{
     calls.push([id,...args])
     if (args[0]==='environment') return {environments:[{id:'mac',name:'Mac',runtimeId:options.runtime,endpoints:['secret']},{id:'other',name:'Other',runtimeId:'B'}]}
@@ -44,7 +43,7 @@ async function setup(t) {
   }
   const run=async(...args)=>{localCalls.push(args);return {worktrees:[local]}}
   await register({id:'same'},'Local chat',dir)
-  const boot=()=>start(host,{dir,run,remoteRun,desktopConnect,enrich:()=>{},monitor:async()=>{}})
+  const boot=()=>start(host,{dir,run,remoteRun,enrich:()=>{},monitor:async()=>{}})
   let off=boot()
   t.after(async()=>{off();await rm(dir,{recursive:true,force:true})})
   const call=(name,data={})=>handlers.get('board.'+name)(data)
@@ -55,7 +54,7 @@ async function setup(t) {
   const action=(c,action)=>call('action',{id:c.id,version:c.version,action})
   await view()
   const server=(await list()).servers[0]
-  return {call,view,list,select,action,refresh,server,dir,chat,term,mac,calls,localCalls,options,reveals,host,reboot:()=>{off();off=boot()}}
+  return {call,view,list,select,action,refresh,server,dir,chat,term,mac,calls,localCalls,options,opens,host,reboot:()=>{off();off=boot()}}
 }
 
 test('paired sources are opt-in, isolated from local IDs, filter bots and never block the local board',async t=>{
@@ -99,43 +98,40 @@ test('paired sources are opt-in, isolated from local IDs, filter bots and never 
   assert.equal((await f.view()).cards.length,1)
 })
 
-test('remote jumps target the paired pane on this desktop, never the other computer’s window',async t=>{
+test('remote jumps open the paired workspace on this desktop via public host API, never the other computer’s window',async t=>{
   const f=await setup(t)
   await f.select([f.server.key])
   await f.refresh()
   const {cards}=await f.view()
   const term=cards.find(c=>c.remote && c.kind==='terminal')
   const chat=cards.find(c=>c.remote && c.kind==='chat')
-  assert.equal((await f.action(term,'open')).exact,true)
-  assert.deepEqual(f.reveals[0],{executionHostId:'runtime:mac',worktreeId:'ws',tabId:'tab',leafId:'pane'})
+  assert.equal((await f.action(term,'open')).exact,false)
   assert.equal((await f.action(chat,'open')).exact,false)
-  assert.equal(f.reveals[1].executionHostId,'runtime:mac')
-  assert.equal(f.reveals[1].worktreeId,'ws')
-  assert.equal(f.reveals[1].tabId,'structured-agent-session-same')
-  f.options.navigated=false
+  assert.deepEqual(f.opens,['ws','ws'])
+  f.options.opened=false
   await assert.rejects(f.action(term,'open'))
   f.host.grantedCapabilities=f.host.grantedCapabilities.filter(x=>x!=='workspace:write')
-  f.options.navigated=true
+  f.options.opened=true
   await assert.rejects(f.action(chat,'open'))
-  assert.equal(f.reveals.length,3)
+  assert.equal(f.opens.length,3)
   assert.ok(!f.calls.some(c=>c[2]==='switch'||c[2]==='activate'||c[2]==='send'))
 })
 
-test('a wrong desktop target, stale pane or changed chat cannot confirm a jump',async t=>{
+test('a wrong host, invalid terminal key or changed chat cannot confirm a jump',async t=>{
   const f=await setup(t)
   await f.select([f.server.key])
   await f.refresh()
   const {cards}=await f.view()
   const term=cards.find(c=>c.remote && c.kind==='terminal')
   const chat=cards.find(c=>c.remote && c.kind==='chat')
-  f.options.echo={executionHostId:'runtime:other'}
+  f.options.hostId='runtime:other'
   await assert.rejects(f.action(term,'open'))
-  f.options.echo=null
-  f.term.paneKey='changed:pane'
+  f.options.hostId='runtime:mac'
+  f.term.paneKey='invalid'
   f.chat.paneKey='structured-agent-session-other:leaf'
   await assert.rejects(f.action(term,'open'))
   await assert.rejects(f.action(chat,'open'))
-  assert.equal(f.reveals.length,1)
+  assert.equal(f.opens.length,0)
   assert.ok(!f.calls.some(c=>c[2]==='switch'||c[2]==='activate'))
 })
 

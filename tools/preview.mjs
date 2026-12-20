@@ -21,8 +21,8 @@ function sampleBridge(projectIcons,packs,profiles) {
   const cards = samples.map(([project,workspace,title,status,reason,minutes,agent,complete],i) => ({
     project, repoId:project, workspace, title, status, reason, agent, lane:complete?'complete':status==='working'?'working':'waiting',
     time: now - minutes * 60000, id: ['83a67c','eb04ba','53f204','21b59d','422bc0','c185ff','43745f'][i],
-    model:agent==='Codex'?'gpt-5.4':'claude-sonnet-4-6',effort:'high',stopToken:status==='working'?'example':'',
-    canOpen:true, version:'demo', kind:i % 3 === 1 ? 'terminal' : 'chat'
+    model:agent==='Codex'?'gpt-5.4':'claude-sonnet-4-6',effort:'high',stopToken:status==='working' && i===3?'example':'',
+    canOpen:true, version:'demo', kind:i === 1 || i === 3 ? 'terminal' : 'chat'
   }))
   Object.assign(cards[4],{mainStatus:'done',internalRunning:2,busy:true,reason:'내부 작업 중 2개',stopToken:''})
   Object.assign(cards[1],{remote:'MacBook',remoteSessionId:'remote-demo'})
@@ -62,7 +62,7 @@ function sampleBridge(projectIcons,packs,profiles) {
     if (index<0) return
     const [session]=pool.splice(index,1)
     archived.delete(id)
-    cards.unshift({...session,title:title || session.label,lane:'working',status:'working',reason:'작업 중',time:Date.now(),canOpen:true,kind:'chat',version:'demo',stopToken:'example',model:'gpt-5.4'})
+    cards.unshift({...session,title:title || session.label,lane:'working',status:'working',reason:'작업 중',time:Date.now(),canOpen:true,kind:'chat',version:'demo',stopToken:'',model:'gpt-5.4'})
   }
   window.orca = { storage:{
     async get(key) { return sessionStorage.getItem(key) },

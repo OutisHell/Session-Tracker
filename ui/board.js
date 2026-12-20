@@ -144,7 +144,7 @@
     $('review-title').textContent=stop?t('현재 작업을 중단할까요?'):fmt(t('업무 {0}개를 보드에서 제거할까요?'),cards.length)
     $('review-items').replaceChildren(...cards.map(c=>el('li','',c.title+' · '+c.id.slice(0,6))))
     $('review-info').textContent=stop?
-      (card.kind==='terminal'?t('이 터미널에 중단 신호를 한 번 보냅니다. 실행 중인 프로그램이 종료될 수 있습니다.'):t('이 채팅의 현재 응답만 중단합니다.'))+ ' '+t('다른 세션에는 요청을 보내지 않습니다. 이미 적용한 변경은 남습니다.'):
+      t('이 터미널에 중단 신호를 한 번 보냅니다. 실행 중인 프로그램이 종료될 수 있습니다.')+' '+t('다른 세션에는 요청을 보내지 않습니다. 이미 적용한 변경은 남습니다.'):
         t('추적을 멈추고 이력과 완료 보고를 보관함에 남깁니다. 오르카 세션은 그대로 유지됩니다.')+
       (detached?' '+fmt(t('선택하지 않은 하위 세션 {0}개는 독립 카드로 남습니다.'),detached):'')
     $('review-error').textContent=''
@@ -503,7 +503,7 @@
       if (selecting) tools.append(checkbox(child))
       else {
         tools.append(timeline.button(child),pinButton(child))
-        if (!child.remote && (child.mainStatus || child.status)==='working') tools.append(stopButton(child))
+        if (!child.remote && child.kind==='terminal' && (child.mainStatus || child.status)==='working') tools.append(stopButton(child))
         tools.append(button('','archive',t('보드에서 제거'),()=>confirmOperation([child]),'remove'))
       }
       if (child.remote) tools.append(remoteMark(child))
@@ -549,7 +549,7 @@
     if (c.outsideParent || c.outsideChildren)
       actions.append(button('','layers',t('전체 업무에서 그룹 보기'),()=>profiles.switchTo(''),'all-group'))
     if (!c.outsideParent) actions.append(button(t('하위'), 'group',t('하위 세션 관리'),() => management.open(c),'manage-group'))
-    if (!c.remote && (c.mainStatus || c.status)==='working') actions.append(stopButton(c))
+    if (!c.remote && c.kind==='terminal' && (c.mainStatus || c.status)==='working') actions.append(stopButton(c))
     if (c.lane === 'complete' && !c.outsideParent && !c.outsideChildren) actions.append(button(t('다시 열기'),'undo',t('완료 취소'),() => act(c,'reopen')))
     else if (canChangeLane(c)) {
       if (c.lane==='held') actions.append(button(t('보류 해제'),'undo',t('보류 해제'),()=>act(c,'unhold'),'unhold'))

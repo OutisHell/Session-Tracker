@@ -10,7 +10,7 @@ import { inventory, applyEvent, groupCards, activityFor } from './model.mjs'
 import { batch, choicesFor, getPreferences, observe } from './registration.mjs'
 import { openSession } from './navigation.mjs'
 import { enrichSessions, bindTerminals, interrupt } from './session-info.mjs'
-import { projectIconCache, readProjectIcons, readThumbnails } from './project-icons.mjs'
+import { projectIconCache, readProjectIcons } from './project-icons.mjs'
 import { createBackgroundMonitor } from './background-work.mjs'
 import { boardLocale } from './locales.mjs'
 import { profileModel } from './profiles.mjs'
@@ -23,7 +23,7 @@ export default function activate(orca) { stop = start(orca) }
 export function deactivate() { stop?.() }
 
 export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, storageRoot=configRoot, dir = currentPath(storageRoot), navigate = openSession, infer,
-  enrich = enrichSessions, stopTurn = interrupt, monitor = createBackgroundMonitor(), desktopConnect, ask, setup=createSetup() } = {}) {
+  enrich = enrichSessions, stopTurn = interrupt, monitor = createBackgroundMonitor(), ask, setup=createSetup() } = {}) {
   let sessions = new Map(), worktrees=[], lastSync = 0, pending, watcher, stopped = false, revision = 0
   let preferences, timer, settingsTimer, saving = false
   // This worker is the only writer of the panel's private keys. Cache even
@@ -66,7 +66,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
   const notify = () => {
     if (!stopped) orca.panels.post('board.changed', { revision: ++revision })
   }
-  const loadIcons=ids=>readProjectIcons(ids,run,batch=>readThumbnails(orca,batch))
+  const loadIcons=ids=>readProjectIcons(ids,run)
   let localSessions=new Map(),localTrees=[],switching
   const active=new Set()
   function combine() {
@@ -128,7 +128,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
     return preferences
   }
   orca.settings?.onDidChange?.(({key}) => {
-    if (stopped || saving || (!Object.hasOwn(defaults,key) && key!=='directChat')) return
+    if (stopped || saving || !Object.hasOwn(defaults,key)) return
     clearTimeout(settingsTimer)
     settingsTimer = setTimeout(() => Promise.resolve(switching).catch(()=>{}).then(preferencesNow).then(()=>sync(true)).then(notify).catch(()=>{ preferences=undefined; notify() }),100)
   })
@@ -161,7 +161,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
       const needTerminals=orca.grantedCapabilities?.includes('terminal:send') &&
         [...visible.values()].some(s=>tracked.has(s.id) && s.kind==='terminal' && s.status==='working')
       const terminals=needTerminals?Promise.resolve().then(()=>run('terminal','list','--limit','10000')).catch(()=>null):null
-      enrich(fresh,{tracked,chatControl:await orca.settings?.get('directChat')!==false})
+      enrich(fresh,{tracked})
       const [result]=await Promise.all([terminals,!stopped && monitor(visible,tracked)])
       if (stopped) return
       if (result?.terminals) bindTerminals(fresh,result.terminals)
@@ -480,7 +480,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
         await current()
         if (source) {
           const item=sessions.get(id)
-          return openRemote(orca,remoteRun,item,signal,desktopConnect,()=>!stopped && remotes.visible(id) &&
+          return openRemote(orca,item,signal,()=>!stopped && remotes.visible(id) &&
             sessions.get(id)?.key===item?.key && sessions.get(id)?.worktreeId===item?.worktreeId)
         }
         return navigate(orca, sessions.get(id), signal)

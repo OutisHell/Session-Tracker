@@ -21,7 +21,7 @@ Requires **Orca desktop 1.4.300 or newer**. The board runs in a trusted Node wor
 - Choose Kanban or list, then toggle compact mode independently. On a narrow sidebar, switch lanes with the tabs. Collapse groups in the list.
 - Drag a card onto another to group related work. Drag a child back to the detach area to separate it. Pin important tasks and keep personal and work projects in different profiles.
 - **Remove from board** stops tracking and archives the card, including its reports. The original Orca session continues. Unselected children become independent cards. Use the sparkles button to browse the archive, restore a card, or confirm permanent deletion.
-- Enable paired servers individually in Board settings. A cloud marks a remote card. Direct local chat navigation and response cancellation require the **Jump to local chat tabs and stop responses** option in Orca plugin settings. This uses an internal desktop interface and is off by default. Remote navigation also depends on desktop support. Local stop actions require confirmation.
+- Enable paired servers individually in Board settings. A cloud marks a remote card. Local terminal cards can focus their terminal tab and interrupt a confirmed running terminal job with confirmation. Local chats and paired remote cards open at the workspace level via Orca's public Host API.
 
 ![Compact list in dark mode](assets/compact.png)
 
@@ -56,4 +56,4 @@ The interface supports English, Korean, Japanese, Simplified Chinese, Spanish, B
 
 ## Credits
 
-Released under the [MIT License](LICENSE). The desktop adapter includes work from [Session Deck Plus](https://github.com/Moyf/orca-session-deck-plus/tree/v0.2.8) under its [MIT license](vendor/LICENSE.txt). Icons use [Lucide](vendor/lucide-LICENSE.txt) and [Simple Icons](vendor/simple-icons-LICENSE.md). See the [brand disclaimer](vendor/simple-icons-DISCLAIMER.md).
+Released under the [MIT License](LICENSE). Icons use [Lucide](vendor/lucide-LICENSE.txt) and [Simple Icons](vendor/simple-icons-LICENSE.md). See the [brand disclaimer](vendor/simple-icons-DISCLAIMER.md).

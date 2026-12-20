@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto'
 import { validId } from '../skill/task-tracker/scripts/tasks.mjs'
 import { inventory } from './model.mjs'
-import { terminalFor } from './session-info.mjs'
-import desktop from '../vendor/desktop.cjs'
 
 const storeKey='remote-sources-v1'
 export const sourceOf=id=>/^[a-f0-9]{24}_remote_([a-f0-9]{20})$/.exec(id)?.[1]
@@ -117,33 +115,26 @@ export function remoteSources(store,run,accept,changed,cacheKey) {
     stop(){stopped=true;clearInterval(timer)}}
 }
 
-// The CLI's switch and activate commands ask the server's window first.
-// Use Orca's paired-terminal desktop reveal directly on the board's host.
-export async function openRemote(orca,run,s,signal,connect=desktop.connectLocal,current=()=>true) {
-  const allowed=()=>!signal?.aborted && current() && ['agent:read','workspace:read','workspace:write']
+// Open the paired workspace in this desktop window via the public Host API,
+// never sending a focus request to the remote server's own window.
+export async function openRemote(orca,s,signal,current=()=>true) {
+  const allowed=()=>!signal?.aborted && current() && ['workspace:read','workspace:write']
     .every(cap=>orca.grantedCapabilities?.includes(cap))
-  if (!s?.key || !validId(s.route?.id) || s.route.id==='local' || !allowed()) throw unavailable()
+  if (!s?.key || !validId(s.route?.id) || s.route.id==='local' || !allowed() || !orca.host?.call) throw unavailable()
   const {id,sessionId}=s.route
-  const target={executionHostId:'runtime:'+encodeURIComponent(id),worktreeId:s.worktreeId}
+  if (s.kind==='chat') {
+    const [tabId]=s.key.split(':')
+    if (tabId!=='structured-agent-session-'+sessionId) throw unavailable()
+  } else if (s.kind!=='terminal' || !s.key.includes(':')) throw unavailable()
+  const expected=new Set(['runtime:'+encodeURIComponent(id),'runtime:'+id])
   try {
-    if (s.kind==='terminal') {
-      const t=terminalFor(s,(await run(id,'terminal','list','--limit','10000')).terminals)
-      if (!t || !t.tabId || !t.leafId) throw unavailable()
-      target.tabId=t.tabId
-      target.leafId=t.leafId
-    } else {
-      // A chat has a structured pane key, not a terminal handle. Desktop
-      // reveal can select its workspace but does not certify the chat tab.
-      const [tabId]=s.key.split(':')
-      if (s.kind!=='chat' || tabId!=='structured-agent-session-'+sessionId) throw unavailable()
-      target.tabId=tabId
-    }
-    if (!allowed()) throw unavailable()
-    const {read}=await connect(allowed)
-    const {reveal}=await read('terminal.reveal',target,11000,signal)
-    if (reveal?.navigated!==true || !Object.entries(target).every(([k,v])=>reveal[k]===v))
-      throw unavailable()
-    if (s.kind==='terminal') return {exact:true}
+    const {workspaces}=await orca.host.call('workspace.list',{},{signal})
+    const remote=(Array.isArray(workspaces)?workspaces:[]).filter(w=>expected.has(w.hostId))
+    let matches=remote.filter(w=>w.id===s.worktreeId || (s.selector && w.id===s.selector))
+    if (!matches.length && s.path) matches=remote.filter(w=>w.path===s.path)
+    if (matches.length!==1 || !allowed()) throw unavailable()
+    const {opened}=await orca.host.call('workspace.open',{workspaceId:matches[0].id},{signal})
+    if (!opened) throw unavailable()
     return {exact:false,message:'탭 선택을 확인하지 못했어요. 워크스페이스에서 세션을 선택해 주세요.'}
   } catch {throw new Error('워크스페이스를 열지 못했습니다.')}
 }

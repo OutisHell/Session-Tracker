@@ -12,7 +12,7 @@ Session Tracker runs on your Orca host. It has no telemetry, analytics endpoint 
 
 ## When information can leave the host
 
-- Remote tracking queries Orca servers you select through the existing Orca connection. The desktop adapter can read local tab and project thumbnail metadata, open an existing workspace, focus a chat or stop a selected local response. It uses an internal interface which can change. Orca itself may fetch project images.
+- Remote tracking queries Orca servers you select through the existing Orca connection. Navigation uses Orca's public Host API (`workspace.open`) and public CLI (`orca terminal switch`), without connecting to Orca's private runtime IPC socket.
 - AI-assisted registration can send selected titles and up to two recent user requests per session, up to 400 characters each, to your Codex CLI. The optional automatic registration rule runs in an existing agent session and supplies a short goal. Manual registration and automatic title-only registration do not start an inference job.
 - Completion reports, when enabled, send a request to the selected agent session, including on a selected remote server. That session uses its existing context. Local sessions use the helper skill to retrieve the current task and previous summary. Remote sessions respond with a request-specific marker. The board saves the resulting summary.
 - Work history AI and archive drafts use an ephemeral, read-only Codex CLI invocation. They send selected metadata, aggregate counts, and up to 60 journal entries within an approximately 28 KB evidence budget. Questions can include a bounded portion of the previous question and answer. The history view does not store this exchange in the task journal. Choosing to save an archive draft stores the selected text.
@@ -23,8 +23,8 @@ Session Tracker runs on your Orca host. It has no telemetry, analytics endpoint 
 | Capability | Use |
 | --- | --- |
 | `agent:read` | Find sessions, obtain status and read limited context for selected features. |
-| `workspace:read` | Find projects, worktrees, tabs, terminal metadata and thumbnails. |
-| `workspace:write` | Navigate to a selected workspace and focus existing tabs. |
+| `workspace:read` | Find projects, worktrees, terminal metadata and local project icons. |
+| `workspace:write` | Navigate to a selected local or paired workspace in Orca. |
 | `terminal:send` | Interrupt a confirmed local terminal job and deliver supported completion requests. This is a broad permission that can also permit command execution. |
 | `storage:own` | Store view preferences, setup state, project mappings and remote choices. |
 | `settings:own` | Read and update the plugin's settings. |

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "session-kanban",
   "name": "Session Tracker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Track agent sessions across Orca workspaces. Group related tasks, spot replies that need attention and review a local history of work.",
   "engines": {
     "orca": ">=1.4.300"
@@ -160,13 +160,6 @@
         "type": "boolean",
         "title": "Request a summary on completion",
         "description": "Sends a request to the selected local or remote session. This may consume account usage.",
-        "default": false
-      },
-      {
-        "key": "directChat",
-        "type": "boolean",
-        "title": "Jump to local chat tabs and stop responses",
-        "description": "Uses an internal Orca desktop connection. When off, local chats open at the workspace level.",
         "default": false
       }
     ]

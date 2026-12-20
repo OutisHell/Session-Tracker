@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.1
+
+Compliance update for the Orca community plugin directory.
+
+- Removed `vendor/desktop.cjs` and all private Orca runtime IPC calls (`session.tabs.activate`, `agentSession.cancel`, `terminal.reveal`, `sidebarInputs.repoIcons`) along with the `directChat` setting.
+- Local chat navigation and paired remote workspace navigation now use Orca's public Host API (`workspace.list` and `workspace.open`) only. Local terminal navigation (`orca terminal switch`) and local terminal interruption (`orca terminal send --interrupt`) continue to use the public Orca CLI.
+- Project icons now read strictly from public `orca repo list` metadata (local uploads, emoji, letters and bundled Lucide icons).
+
 ## 0.1.0
 
 First public package of Session Tracker.

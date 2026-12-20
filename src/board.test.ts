@@ -1,6 +1,6 @@
 import { test, assert } from 'orca/testing'
 import { inventory, cardFor, applyEvent, sortCards } from './model.mjs'
-import { selectChat, openSession } from './navigation.mjs'
+import { openSession } from './navigation.mjs'
 import { currentSession, summary } from '../skill/task-tracker/scripts/tasks.mjs'
 
 const task = { id: 'a', version: 'v1', title: '업무', registered: 10 }
@@ -59,27 +59,15 @@ test('skill identifies local chats and exact terminal panes', async () => {
   await assert.rejects(currentSession({ORCA_AGENT_SESSION_ID:'a'},async()=>({places:[row,row]})))
 })
 
-test('opens the specific existing tab in a workspace and verifies its identity', async () => {
-  const tabs = [{type:'agent-session',sessionId:'other',id:'wrong'},{type:'agent-session',sessionId:'a',id:'correct'}]
-  let activeTabId = 'wrong'
-  const read = async (op,params) => {
-    if (op==='session.tabs.list') return {worktree:'ws',tabs,activeTabId}
-    assert.equal(op,'session.tabs.activate')
-    activeTabId = params.tabId
-  }
-  assert.ok(await selectChat(item(),read))
-  assert.equal(activeTabId,'correct')
-  tabs.push({...tabs[1],id:'ambiguous'})
-  assert.equal(await selectChat(item(),read),false)
-})
-test('does not use the private adapter when disabled or claim an unverified jump', async () => {
+test('opens local chats at the workspace level via public host API without claiming tab focus', async () => {
   const calls = []
   const orca = {host:{call: async name=>{
     calls.push(name)
     return name==='workspace.list'?{workspaces:[{id:'ws',hostId:'local'}]}:{opened:true}
-  }},settings:{get:async()=>false}}
-  const res = await openSession(orca,item(),undefined,undefined,()=>{throw Error('unexpected')})
+  }}}
+  const res = await openSession(orca,item())
   assert.equal(res.exact,false)
+  assert.ok(res.message)
   assert.deepEqual(calls,['workspace.list','workspace.open'])
 })
 test('uses only the matching terminal handle', async () => {

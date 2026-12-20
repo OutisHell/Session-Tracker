@@ -7,7 +7,7 @@ import { defaults, linkSessions, readLinks, readIndex, recordCompletion, registe
 import { inventory, cardFor, applyEvent } from './model.mjs'
 import { observe } from './registration.mjs'
 import { start } from './worker.mjs'
-import { interrupt, bindTerminals, cancelParams } from './session-info.mjs'
+import { interrupt, bindTerminals } from './session-info.mjs'
 
 const s=(id,bot=false)=>({id,key:'p:'+id,kind:'chat',label:'제목 '+id,agent:'codex',project:'same',workspace:'ws',worktreeId:'ws',since:10,status:'done',bot})
 const map=(...items)=>new Map(items.map(i=>[i.id,i]))
@@ -113,25 +113,11 @@ test('terminal interrupt is bound to one active local pane and process, with no 
   assert.equal(sent.length,1)
 })
 
-test('chat cancel addresses a specific turn, respects settings and never exposes control details to UI',async()=>{
-  const a={...s('a'),status:'working',stopToken:'example',control:{turnId:'turn-123',fence:10}}
-  const orca={grantedCapabilities:['workspace:write','agent:read','workspace:read'],settings:{get:()=>true}}
-  const calls=[]
-  const connect=async allowed=>({read:async(method,params)=>{
-    assert.equal(allowed(),true)
-    calls.push(method)
-    assert.equal(params.turnId,'turn-123')
-    assert.equal(params.envelope.expectedRuntimeFence,10)
-    assert.equal(params.envelope.sessionId,a.id)
-    assert.equal(params.envelope.payloadFingerprint,cancelParams(a).envelope.payloadFingerprint)
-    return {ok:true,value:{turnId:'turn-123',cancelled:true}}
-  }})
+test('chat sessions do not expose a stop token or allow private cancellation',async()=>{
+  const a={...s('a'),status:'working'}
+  const orca={grantedCapabilities:['terminal:send','workspace:write','agent:read','workspace:read']}
+  bindTerminals(map(a),[{executionHostId:'local',connected:true,writable:true,orphaned:false,tabId:'p',leafId:'a',worktreeId:'ws',handle:'term_local',incarnationId:'A'}])
   const card=cardFor({id:a.id,registered:1},a)
-  assert.equal(card.control,undefined)
-  assert.equal(card.stopToken,'example')
-  await interrupt(orca,a,'example',undefined,undefined,connect)
-  await assert.rejects(interrupt(orca,a,'stale',undefined,undefined,connect))
-  await assert.rejects(interrupt({...orca,settings:{get:()=>false}},a,'example',undefined,undefined,connect))
-  await assert.rejects(interrupt(orca,{...a,status:'done'},'example',undefined,undefined,connect))
-  assert.deepEqual(calls,['agentSession.cancel'])
+  assert.equal(card.stopToken,'')
+  await assert.rejects(interrupt(orca,{...a,stopToken:'example'},'example',async()=>{throw new Error('unexpected')}))
 })

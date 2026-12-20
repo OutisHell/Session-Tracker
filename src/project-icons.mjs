@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { validId } from '../skill/task-tracker/scripts/tasks.mjs'
-import desktop from '../vendor/desktop.cjs'
 
 // Lucide's packaged shape data is local. A project supplies only a lookup key.
 let glyphs
@@ -20,22 +19,17 @@ function bitmap(src) {
     /^data:image\/(?:png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(src)
 }
 
-// Use the same thumbnails as Orca's sidebar. The webview never receives a
-// network address, file path, image label or the rest of the repo metadata.
-export async function readProjectIcons(ids,run,readBatch) {
-  const {repos,repoIconIds}=await run('repo','list')
+// Project icons come strictly from public `orca repo list` metadata. The webview
+// never receives a network address, file path, image label or the rest of the repo metadata.
+export async function readProjectIcons(ids,run) {
+  const {repos}=await run('repo','list')
   if (!Array.isArray(repos)) throw new Error('프로젝트 목록을 확인하지 못했어요.')
   const wanted=new Set(ids)
-  const byIcon=new Map(), out=Object.create(null)
+  const out=Object.create(null)
   for (const {id,repoIcon:icon} of repos) {
     if (!wanted.has(id) || !icon) continue
     if (icon.type==='image') {
       if (bitmap(icon.src)) out[id]={src:icon.src}
-      const token=repoIconIds?.['local|'+id]
-      if (readBatch && validId(token) && token.length<=64) {
-        if (!byIcon.has(token)) byIcon.set(token,[])
-        byIcon.get(token).push(id)
-      }
     } else if (icon.type==='letters' || icon.type==='emoji') {
       const text=icon.type==='letters'?icon.text:icon.emoji
       if (typeof text==='string' && text.trim() && text.length<=32) out[id]={text:text.trim()}
@@ -44,24 +38,7 @@ export async function readProjectIcons(ids,run,readBatch) {
       if (nodes) out[id]={nodes}
     }
   }
-  const tokens=[...byIcon.keys()]
-  for (let i=0;i<tokens.length;i+=16) {
-    const group=tokens.slice(i,i+16)
-    try {
-      const result=await readBatch(group)
-      for (const {id,dataUrl} of result.icons) {
-        if (!group.includes(id) || !bitmap(dataUrl)) continue
-        for (const repo of byIcon.get(id)) out[repo]={src:dataUrl}
-      }
-    } catch { /* A local upload still works on hosts without the thumbnail API. */ }
-  }
   return out
-}
-
-export async function readThumbnails(orca,ids,connect=desktop.connectLocal) {
-  const allowed=async write=>!write && !!orca.grantedCapabilities?.includes('workspace:read')
-  const local=await connect(allowed)
-  return local.read('sidebarInputs.repoIcons',{ids},4500)
 }
 
 // Fetch once per set of represented local projects, outside the status/stop
