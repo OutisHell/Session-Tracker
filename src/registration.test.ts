@@ -22,6 +22,33 @@ const fixture = fn => async () => {
   finally { await rm(dir,{recursive:true,force:true}) }
 }
 
+test('switching from manual to automatic keeps existing choices and registers only new eligible sessions',fixture(async (dir,orca)=>{
+  const methods=new Map(), settings=new Map([['registration','manual'],['excludeBots',true]])
+  const tree={hostId:'local',worktreeId:'a',repo:'Demo',agents:[]}
+  const item=id=>({orcaSessionId:id,paneKey:'pane:'+id,state:'working',displayName:'Task '+id})
+  tree.agents.push(item('existing'))
+  const run=async()=>({worktrees:[tree,{...tree,worktreeId:'bot',bot:true,agents:[item('bot')]}]})
+  const stop=start({...orca,panels:{post(){},handle:(n,f)=>methods.set(n,f)},events:{on(){}},
+    settings:{get:k=>settings.get(k),set:(k,v)=>settings.set(k,v)}},
+    {dir,run,enrich(){},monitor:async()=>{}})
+  const call=(name,input={})=>methods.get('board.'+name)(input)
+  try {
+    const manual=await call('view',{choose:true})
+    assert.equal(manual.choices.length,1)
+    assert.deepEqual(manual.choices,JSON.parse(JSON.stringify(manual.choices)))
+    assert.equal(manual.cards.length,0)
+    await call('settings',{value:{registration:'ai'}})
+    assert.equal((await readPolicy(dir)).registration,'ai')
+    tree.agents.push(item('new'))
+    const auto=await call('view',{choose:true})
+    assert.deepEqual(auto.cards.map(c=>c.id),['new'])
+    assert.equal(auto.choices.find(c=>c.id==='existing').registered,false)
+    await call('register',{id:'existing',title:'Chosen manually'})
+    assert.equal((await call('view',{catalog:true})).choices.filter(c=>c.registered).length,2)
+    assert.equal((await all(dir)).get('existing').title,'Chosen manually')
+  } finally {stop()}
+}))
+
 test('new summaries and retries use the saved language without rewriting existing tasks',fixture(async dir=>{
   const sessions=live(session('a'),session('b'))
   const existing=await register(sessions.get('a'),'직접 적은 업무',dir)

@@ -97,6 +97,7 @@ test('one worker follows local workspaces including empty trees, isolates equal 
     events.get('workspace.changed')({context:{workspaceId:trees.at(-1).worktreeId}})
     await settle(async()=> (await readTasks(dir)).tasks.some(t=>t.id==='live'))
     const updated=await view({catalog:true})
+    assert.deepEqual(updated.choices,JSON.parse(JSON.stringify(updated.choices)))
     assert.equal(updated.choices[0].projectKey,initial.worktrees[0].projectKey)
     assert.equal(updated.choices[0].worktreeKey,updated.worktrees.find(t=>t.workspace==='new-tree').worktreeKey)
     assert.ok(updated.choices[0].worktreeKey)

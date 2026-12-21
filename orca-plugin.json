@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "session-kanban",
   "name": "Session Tracker",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Track agent sessions across Orca workspaces. Group related tasks, spot replies that need attention and review a local history of work.",
   "engines": {
     "orca": ">=1.4.300"

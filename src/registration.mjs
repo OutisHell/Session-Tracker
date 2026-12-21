@@ -65,7 +65,10 @@ export function choicesFor(tasks,sessions,links) {
       ...(s.remote?{remote:s.remote,remoteSessionId:s.route.sessionId}:{}),
       projectKey:s.projectKey,worktreeKey:s.worktreeKey,
       title:t?.title || '',registered:!!t,parent:parent||null,parentTitle:cards.get(parent)?.title || '',
-      coordinator:parents.has(s.id),origin:t?.origin || '',status:activityFor(s).status,model:s.model,effort:s.effort,bot:s.bot}
+      coordinator:parents.has(s.id),origin:t?.origin || '',status:activityFor(s).status,
+      // Optional metadata can be absent on remote sessions or unsupported providers.
+      // Orca requires every property of a panel response to be a JSON value.
+      model:s.model ?? '',effort:s.effort ?? '',bot:!!s.bot}
   })
 }
 

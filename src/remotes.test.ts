@@ -73,6 +73,9 @@ test('paired sources are opt-in, isolated from local IDs, filter bots and never 
   assert.ok(card.remote && card.id!=='same')
   assert.equal((await readTasks(f.dir)).tasks.length,3)
   assert.equal(result.choices.filter(c=>c.remote).length,2)
+  // Orca rejects the entire panel response if any nested property is undefined.
+  assert.deepEqual(result.choices,JSON.parse(JSON.stringify(result.choices)))
+  assert.ok(result.choices.every(c=>c.model==='' && c.effort===''))
   assert.ok(!f.calls.some(c=>c[0]==='other'))
   assert.ok(!f.calls.some(c=>c[2]==='read'||c[2]==='send'))
   await assert.rejects(f.action(card,'stop'))

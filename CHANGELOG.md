@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.2
+
+- Fixed an empty project picker when a local or remote session had no model or reasoning effort information. Manual registration, bulk registration and grouping now keep the rest of the list available.
+- Added regression tests for mixed local and remote sessions, the project → worktree → session picker, and switching from manual to automatic registration.
+
+New installations still start in manual mode. To track new sessions automatically, open **Session Tracker settings** and choose a registration mode. Use bulk registration for sessions already open when you enable it.
+
 ## 0.1.1
 
 Compliance update for the Orca community plugin directory.
