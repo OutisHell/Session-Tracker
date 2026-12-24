@@ -14,12 +14,16 @@ test('cached board remains responsive during refresh and skips unrelated termina
   const agent={orcaSessionId:'a',paneKey:'structured-agent-session-a',state:'done',stateStartedAt:1}
   const other={orcaSessionId:'b',paneKey:'t:b',state:'working',stateStartedAt:2}
   const host={grantedCapabilities:['terminal:send'],events:{on(){}},panels:{handle:(k,f)=>methods.set(k,f),post(){}},
-    host:{call:async name=>name==='workspace.list'?{workspaces:[{id:'work',hostId:'local'}]}:{opened:true}},
+    host:{call:async (name,args)=>{
+      if(name==='workspace.list')return {workspaces:[{id:'identity:current',hostId:'local'}]}
+      assert.equal(args.workspaceId,'identity:current')
+      return {opened:true}
+    }},
     storage:{get:k=>{gets++;return storage.get(k)},set:(k,v)=>storage.set(k,v),delete:k=>storage.delete(k)}}
   const run=async cmd=>{
     if(cmd==='terminal') {scans++;return {terminals:[]}}
     if(delay) {entered();await gate}
-    return {worktrees:[{hostId:'local',worktreeId:'work',agents:[agent,other]}]}
+    return {worktrees:[{hostId:'local',worktreeId:'work',address:{worktree:'identity:current'},agents:[agent,other]}]}
   }
   const a=await register({id:'a'},'Tracked chat',dir)
   const off=start(host,{dir,run,enrich:()=>{},monitor:async()=>{}})
@@ -42,6 +46,7 @@ test('cached board remains responsive during refresh and skips unrelated termina
   const open=methods.get('board.action')({id:a.id,version:a.version,action:'open'})
   const jump=await Promise.race([open,new Promise(r=>setTimeout(()=>r(null),1200))])
   assert.ok(jump && !jump.exact,'a pending background scan must not prevent opening a verified workspace')
+  assert.equal(jump.level,'info')
   agent.state='working'
   agent.stateStartedAt=Date.now()
   release()

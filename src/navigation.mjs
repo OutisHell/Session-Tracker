@@ -15,14 +15,17 @@ export async function openWorkspace(orca,item,signal,acceptHost,current=()=>true
     if (!Array.isArray(response?.workspaces)) continue
     const workspaces=response.workspaces.filter(w=>w.id && acceptHost(w.hostId))
     let matches=item.workspaceOnly ?
-      workspaces.filter(w=>worktreeKey(w.id)===item.workspaceOnly) :
+      workspaces.filter(w=>{
+        const key=worktreeKey(w.id)
+        return key===item.workspaceOnly || key===item.hostWorkspaceKey
+      }) :
       workspaces.filter(w=>w.id===item.worktreeId || w.id===item.selector)
     if (!matches.length && item.path) matches=workspaces.filter(w=>w.path===item.path)
     if (!matches.length) continue
     if (matches.length!==1 || (target && target!==matches[0].id) || !allowed()) break
     target=matches[0].id
     const result=await orca.host.call('workspace.open',{workspaceId:target},{signal}).catch(()=>null)
-    if (result?.opened) return {exact:false,message:'탭 선택을 확인하지 못했어요. 워크스페이스에서 세션을 선택해 주세요.'}
+    if (result?.opened) return {exact:false,level:'info',message:'워크스페이스로 이동했어요. 현재 탭에는 다른 세션이 표시될 수 있어요.'}
   }
   throw new Error(target?'워크스페이스를 열지 못했습니다.':'워크스페이스를 하나로 특정하지 못했습니다.')
 }

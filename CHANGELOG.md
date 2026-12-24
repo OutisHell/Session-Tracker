@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- Fixed intermittent workspace navigation during a refresh and when opening disconnected cards. Session Tracker now recognizes both workspace IDs returned by Orca.
+- A blue notice confirms when the workspace opens but a different session tab may be active. Failed jumps show a red error with a warning icon.
+
 ## 0.1.3
 
 - Added a Refresh button to connection warnings so the last visible cards stay on screen while you retry.

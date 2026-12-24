@@ -40,13 +40,13 @@ test('pre-upgrade cards can recover a unique local workspace from Orca metadata 
 test('a stale board can open only the last verified local workspace while the session is absent',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'board-wake-'))
   const methods=new Map(), storage=new Map(), opened=[]
-  const tree={hostId:'local',worktreeId:'private/path/sleeping',repoId:'project',displayName:'dev',
+  const tree={hostId:'local',worktreeId:'private/path/sleeping',repoId:'project',displayName:'dev',address:{worktree:'identity:stable'},
     agents:[{orcaSessionId:'old',paneKey:'structured-agent-session-old:1',state:'done'}]}
   let failed=false, worktrees=[tree]
   const host={events:{on(){}},panels:{handle:(k,f)=>methods.set(k,f),post(){}},
     storage:{get:k=>storage.get(k),set:(k,v)=>storage.set(k,v),delete:k=>storage.delete(k)},
     host:{call:async(name,args)=>{
-      if(name==='workspace.list') return {workspaces:[{id:tree.worktreeId,hostId:'local'},{id:'other',hostId:'local'}]}
+      if(name==='workspace.list') return {workspaces:[{id:'identity:stable',hostId:'local'},{id:'other',hostId:'local'}]}
       opened.push(args.workspaceId)
       return {opened:true}
     }}}
@@ -70,11 +70,12 @@ test('a stale board can open only the last verified local workspace while the se
     const card=(await view()).cards[0]
     assert.ok(card.canOpenWorkspace && !card.canOpen)
     assert.ok(!JSON.stringify([...storage]).includes('private/path'))
+    assert.ok(!JSON.stringify([...storage]).includes('identity:stable'))
     assert.equal((await open()).exact,false)
     worktrees=[{...tree,worktreeId:'other'}]
     assert.ok(!(await view()).cards[0].canOpenWorkspace)
     await assert.rejects(open())
-    assert.deepEqual(opened,[tree.worktreeId,tree.worktreeId])
+    assert.deepEqual(opened,['identity:stable','identity:stable'])
   } finally {off();await rm(dir,{recursive:true,force:true})}
 })
 
@@ -267,6 +268,9 @@ test('skill writes, live event, manual completion, reload, resume, and stale edi
     assert.equal((await view()).cards[0].lane,'waiting')
     await act('complete')
     event({paneKey:raw.paneKey,state:'working',receivedAt:Date.now()+1000})
+    // The event records a journal entry asynchronously. Let that write finish
+    // before replacing this task or cleaning up the temporary directory.
+    await handlers.get('board.history')(task)
     assert.equal((await view()).cards[0].lane,'working')
     await register(session,'다음 업무',dir)
     await assert.rejects(act('edit','오래된 카드'))

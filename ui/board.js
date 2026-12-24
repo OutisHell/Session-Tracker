@@ -11,6 +11,8 @@
     ['complete','완료','circle','완료한 업무가 여기에 쌓여요.']
   ]
   const paths = {
+    info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.3',
+    error:'M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3Z M12 9v4m0 3.5v.2',
     spark:'M11 3c.9 6 2 7.1 8 8-6 .9-7.1 2-8 8-.9-6-2-7.1-8-8 6-.9 7.1-2 8-8ZM19 2v5m-2.5-2.5h5M5 16v5m-2.5-2.5h5',
     archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
     send:'M12 20V4m-7 7 7-7 7 7',
@@ -208,11 +210,22 @@
     goTo(row.lane)
     board.querySelector('[data-id="'+id+'"]')?.scrollIntoView({block:'nearest'})
   } })
-  function toast(text) {
+  function hideToast() {
     clearTimeout(toastTimer)
-    $('toast').textContent = text
-    $('toast').hidden = false
-    toastTimer = setTimeout(() => { $('toast').hidden = true }, 3800)
+    $('toast').hidden=true
+  }
+  function toast(text,level='status') {
+    const box=$('toast')
+    clearTimeout(toastTimer)
+    box.dataset.level=level
+    box.setAttribute('role',level==='error'?'alert':'status')
+    if (level==='info' || level==='error') {
+      const copy=el('div','toast-copy')
+      copy.append(el('strong','',level==='error'?t('오류'):t('안내')),el('span','',text))
+      box.replaceChildren(icon(level),copy)
+    } else box.textContent=text
+    box.hidden=false
+    toastTimer=setTimeout(hideToast,level==='error'?5500:3800)
   }
   function relative(at) {
     const seconds = Math.max(0, (Date.now() - at) / 1000)
@@ -248,7 +261,7 @@
       countSelected()
       if (folded===collapsed) {
         foldsChanged=true
-        api.storage?.set(foldKey,[...collapsed].join(',')).catch(()=>toast(t('접기 설정을 저장하지 못했어요.')))
+        api.storage?.set(foldKey,[...collapsed].join(',')).catch(()=>toast(t('접기 설정을 저장하지 못했어요.'),'error'))
       }
     }
     update()
@@ -273,12 +286,13 @@
   async function act(card, action) {
     if (busy) return
     busy = true
+    if (action==='open') hideToast()
     try {
       const answer = await api.plugin.request('board.action',{ id:card.id, version:card.version, action })
       if (['hold','unhold','complete','reopen'].includes(action)) menuId=null
-      if (answer.message) toast(message(answer.message))
+      if (answer.message) toast(message(answer.message),answer.level)
       if (action !== 'open') await load()
-    } catch (e) { toast(message(e.message) || t('요청을 처리하지 못했어요.')) }
+    } catch (e) { toast(message(e.message) || t('요청을 처리하지 못했어요.'),'error') }
     finally { busy = false }
   }
   const brands=new Map([
@@ -424,7 +438,7 @@
       if (row && $('lane-'+row.lane)) goTo(row.lane)
       board.querySelector('[data-id="'+id+'"]')?.scrollIntoView({block:'nearest'})
       toast(detach?t('독립 카드로 분리했어요.'):t('하위 세션으로 연결했어요.'))
-    } catch(e) {toast(message(e.message) || t('연결을 바꾸지 못했어요.'));await load(true)}
+    } catch(e) {toast(message(e.message) || t('연결을 바꾸지 못했어요.'),'error');await load(true)}
     finally {busy=false}
   }
   for (const area of [board,detachDrop]) {
@@ -804,7 +818,7 @@
     for (const id of modes) $(id).setAttribute('aria-pressed',String(mode===id))
     if (remember) {
       modeChanged=true
-      api.storage?.set(modeKey,compact ? mode+'-compact' : mode).catch(()=>toast(t('보기 설정을 저장하지 못했어요.')))
+      api.storage?.set(modeKey,compact ? mode+'-compact' : mode).catch(()=>toast(t('보기 설정을 저장하지 못했어요.'),'error'))
     }
     render()
     if (layoutChanged) board.scrollTop=0
@@ -867,6 +881,6 @@
   if (api.document) {
     Promise.race([initial,new Promise(resolve => setTimeout(resolve,3000))])
       .then(() => api.document.session())
-      .catch(() => toast(t('편집기 연결을 확인해 주세요.')))
+      .catch(() => toast(t('편집기 연결을 확인해 주세요.'),'error'))
   }
 })()

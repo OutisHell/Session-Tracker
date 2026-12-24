@@ -5,6 +5,45 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
+test('workspace notices and failed jumps have distinct icons, colors and announcement roles',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+  try {
+    const page=await browser.newPage({viewport:{width:300,height:650}})
+    page.setDefaultTimeout(2500)
+    await page.goto(new URL('../preview.html',import.meta.url).href)
+    const jump=page.locator('.card:visible .jump:enabled').first()
+    await jump.waitFor()
+    await page.evaluate(()=>{
+      const request=window.orca.plugin.request
+      let attempt=0
+      window.orca.plugin.request=async(name,input)=>{
+        if(name!=='board.action'||input.action!=='open') return request(name,input)
+        if(++attempt===1) return {exact:false,level:'info',message:'워크스페이스로 이동했어요. 현재 탭에는 다른 세션이 표시될 수 있어요.'}
+        if(attempt===2) throw new Error('워크스페이스를 열지 못했습니다.')
+        return {exact:true}
+      }
+    })
+    const toast=page.locator('#toast')
+    const visual=()=>toast.evaluate(e=>[e.querySelector('svg path')?.getAttribute('d'),getComputedStyle(e).backgroundColor])
+    await jump.click()
+    await page.locator('#toast[role=status][data-level=info]').waitFor()
+    assert.equal(await toast.locator('strong').innerText(),'안내')
+    assert.equal(await toast.locator('span').innerText(),'워크스페이스로 이동했어요. 현재 탭에는 다른 세션이 표시될 수 있어요.')
+    const [infoIcon,infoColor]=await visual()
+    assert.ok(infoIcon)
+    assert.ok(await toast.evaluate(e=>e.scrollWidth<=e.clientWidth))
+    await jump.click()
+    await page.locator('#toast[role=alert][data-level=error]').waitFor()
+    assert.equal(await toast.locator('strong').innerText(),'오류')
+    assert.match(await toast.innerText(),/워크스페이스를 열지 못했습니다/)
+    const [errorIcon,errorColor]=await visual()
+    assert.ok(errorIcon && errorIcon!==infoIcon)
+    assert.notEqual(infoColor,errorColor)
+    await jump.click()
+    await toast.waitFor({state:'hidden',timeout:800})
+  } finally {await browser.close()}
+})
+
 test('connection warnings keep cached cards and offer a forced retry in a narrow sidebar',async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
   try {

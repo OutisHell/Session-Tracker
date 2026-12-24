@@ -71,11 +71,17 @@ export function inventory(snapshot, worktrees = [], source = null) {
     if (source ? w.environment?.id!==source.id || (w.address?.environment && w.address.environment!==source.id)
                : w.environment?.id && w.environment.id!=='local') continue
     const namespace=source ? source.key+':' : ''
+    const address=typeof w.address?.worktree==='string' ? w.address.worktree : ''
+    const identity=typeof w.identity?.key==='string' && w.identity.key ? 'identity:'+w.identity.key : ''
+    const selector=address || identity || (source ? '' : w.worktreeId.startsWith('folder:') ? w.worktreeId : 'id:'+w.worktreeId)
     const tree={
       ...(source ? {remote:source.name} : {}),
       repoId:!source && validId(w.repoId) ? w.repoId : '',
       projectKey:pickerKey(namespace+(w.repoId ? 'project:'+w.repoId : 'folder:'+w.worktreeId)),
       worktreeKey:worktreeKey(w.worktreeId,namespace),
+      // The host can list this same worktree by identity instead of its CLI ID.
+      // Keep the alias in the current snapshot only, including for empty trees.
+      ...(!source && selector.startsWith('identity:') ? {hostWorkspaceKey:worktreeKey(selector)} : {}),
       project:w.repo || w.displayName || '로컬 프로젝트',
       workspace:w.displayName || w.branch || '기본 워크트리',
       branch:w.branch || '', bot:!!(w.bot || w.botHome)
@@ -90,7 +96,7 @@ export function inventory(snapshot, worktrees = [], source = null) {
         id, key: a.paneKey, worktreeId: w.worktreeId, project: w.repo || '', path: w.path, bot:tree.bot,
         projectKey:tree.projectKey, worktreeKey:tree.worktreeKey,
         repoId:tree.repoId,
-        selector: w.address?.worktree || (source ? '' : w.worktreeId.startsWith('folder:') ? w.worktreeId : 'id:' + w.worktreeId),
+        selector,
         workspace: w.displayName || '', agent: a.agentType || '', kind: a.paneKey.startsWith('structured-agent-session-') ? 'chat' : 'terminal',
         label: (a.displayName || a.conversationName || a.taskTitle || a.activity?.title || id).slice(0, 140),
         ...agentState(a), ...internalWork(a)

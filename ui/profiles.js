@@ -40,7 +40,7 @@ window.createProfiles=function({$,api,el,toast,load,projectTile,remoteMark}) {
       await load()
     } catch(e) {
       if (dialog.open) error.textContent=message(e.message)
-      else {toast(message(e.message));await load()}
+      else {toast(message(e.message),'error');await load()}
     } finally {setBusy(false)}
   }
   const switchTo=id=>change({action:'select',id})

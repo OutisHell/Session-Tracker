@@ -1,5 +1,5 @@
 import { test, assert } from 'orca/testing'
-import { inventory, cardFor, applyEvent, sortCards } from './model.mjs'
+import { inventory, cardFor, applyEvent, sortCards, worktreeKey } from './model.mjs'
 import { openSession } from './navigation.mjs'
 import { currentSession, summary } from '../skill/task-tracker/scripts/tasks.mjs'
 
@@ -67,8 +67,30 @@ test('opens local chats at the workspace level via public host API without claim
   }}}
   const res = await openSession(orca,item())
   assert.equal(res.exact,false)
-  assert.ok(res.message)
+  assert.equal(res.level,'info')
+  assert.equal(res.message,'워크스페이스로 이동했어요. 현재 탭에는 다른 세션이 표시될 수 있어요.')
   assert.deepEqual(calls,['workspace.list','workspace.open'])
+})
+test('cached workspace lookup accepts either local ID and refuses conflicting matches',async()=>{
+  const trees=[]
+  inventory({worktrees:[{...raw,identity:{key:'stable'},agents:[]}]},trees)
+  const target={id:'a',kind:'chat',workspaceOnly:trees[0].worktreeKey,hostWorkspaceKey:trees[0].hostWorkspaceKey}
+  assert.equal(target.hostWorkspaceKey,worktreeKey('identity:stable'))
+  const opens=[]
+  let workspaces=[]
+  const orca={host:{call:async(name,args)=>{
+    if(name==='workspace.list')return {workspaces}
+    opens.push(args.workspaceId)
+    return {opened:true}
+  }}}
+  const local={id:'ws',hostId:'local'},alias={id:'identity:stable',hostId:'local'}
+  workspaces=[local,{...alias,hostId:'runtime:other'}]
+  await openSession(orca,target)
+  workspaces=[alias]
+  await openSession(orca,target)
+  workspaces=[local,alias]
+  await assert.rejects(openSession(orca,target))
+  assert.deepEqual(opens,['ws','identity:stable'])
 })
 test('uses only the matching terminal handle', async () => {
   const run = async (cmd,verb,...args) => {
@@ -76,7 +98,7 @@ test('uses only the matching terminal handle', async () => {
     assert.deepEqual([cmd,verb,...args],['terminal','switch','--terminal','correct'])
     return {navigated:true}
   }
-  assert.ok((await openSession({host:{}},collect().get('b'),undefined,run)).exact)
+  assert.deepEqual(await openSession({host:{}},collect().get('b'),undefined,run),{exact:true})
 })
 
 test('restores a sleeping workspace before selecting the same session in its new pane',async()=>{

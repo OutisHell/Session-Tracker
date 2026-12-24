@@ -75,11 +75,10 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
       await store.set(storageKey,[...keys])
     return keys
   }
-  function knownWorkspace(id,keys) {
-    const key=keys.get(id)
-    if (!key || sessions.has(id) || sourceOf(id)) return
+  function knownWorkspace(id,key) {
+    if (!key || sourceOf(id)) return
     const matches=localTrees.filter(t=>t.worktreeKey===key && !(preferences?.excludeBots && t.bot))
-    if (matches.length===1) return key
+    if (matches.length===1) return matches[0]
   }
   const available=()=>preferences?.excludeBots ? new Map([...sessions].filter(([,s])=>!s.bot)) : sessions
   const notify = () => {
@@ -294,7 +293,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
       }
     }
     for (const row of cards) for (const c of [row,...(row.children||[])]) {
-      if (!c.canOpen && knownWorkspace(c.id,treeKeys)) c.canOpenWorkspace=true
+      if (!c.canOpen && !sessions.has(c.id) && knownWorkspace(c.id,treeKeys.get(c.id))) c.canOpenWorkspace=true
       if(index.bots.has(c.id)) c.bot=true
       if(c.lane==='complete') c.report=history.report(c.id)
     }
@@ -509,9 +508,10 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
         }
         const item=sessions.get(id)
         if (item?.key && !refreshError && !pending) return navigate(orca,item,signal,run)
-        const key=item?.key ? item.worktreeKey : knownWorkspace(id,new Map(await store.get(treeStore) || []))
-        if (!key) throw new Error('이 세션을 하나로 특정할 수 없습니다.')
-        return navigate(orca,{id,workspaceOnly:key,kind:item?.kind},signal,run)
+        const key=item ? (item.key && item.worktreeKey) : new Map(await store.get(treeStore) || []).get(id)
+        const tree=knownWorkspace(id,key)
+        if (!tree) throw new Error('이 세션을 하나로 특정할 수 없습니다.')
+        return navigate(orca,{id,workspaceOnly:key,hostWorkspaceKey:tree.hostWorkspaceKey,kind:item?.kind},signal,run)
       }
       if (action==='stop') {
         if (stopping.has(id)) throw new Error('이미 중단을 요청하고 있어요.')
