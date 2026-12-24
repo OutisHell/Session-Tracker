@@ -41,6 +41,9 @@ test('listing uses compliant icon, cover and distinct screen captures',async()=>
   const m=JSON.parse(await read('orca-plugin.json'))
   const files=[m.icon,m.cover.path,...m.screenshots.map(s=>s.path)]
   assert.ok(m.screenshots.length>=3 && m.screenshots.length<=6 && new Set(files).size===files.length)
+  assert.deepEqual(m.screenshots.slice(0,4).map(s=>s.path),['assets/sidebar.png','assets/list.png','assets/compact.png','assets/history.png'])
+  assert.match(await read('README.md'),/!\[.*?\]\(assets\/sidebar\.png\)/)
+  assert.match(await read('README.ko.md'),/!\[.*?\]\(assets\/sidebar\.png\)/)
   let total=0
   for(const [i,name] of files.entries()){
     const buf=await readFile(join(root,name))
@@ -50,6 +53,7 @@ test('listing uses compliant icon, cover and distinct screen captures',async()=>
     if(i===0) assert.ok(w===h && w>=128 && buf.length<=256*1024)
     if(i===1) assert.ok(w>=800 && h>=500 && w*10===h*16 && buf.length<=1024*1024)
     if(i>=2) assert.ok(w>=1280 && h>=800 && buf.length<=1536*1024)
+    if(name==='assets/list.png') assert.equal(w*10,h*16,'The cover needs a 16:10 full window')
   }
   assert.ok(total<8*1024*1024)
 })

@@ -78,3 +78,74 @@ test('uses only the matching terminal handle', async () => {
   }
   assert.ok((await openSession({host:{}},collect().get('b'),undefined,run)).exact)
 })
+
+test('restores a sleeping workspace before selecting the same session in its new pane',async()=>{
+  const switched=[]
+  let awake=false, probes=0
+  const host={call:async(name,{workspaceId})=>{
+    if(name==='workspace.list') return {workspaces:[{id:'ws',hostId:'local'}]}
+    assert.equal(workspaceId,'ws')
+    awake=true
+    return {opened:true}
+  }}
+  const run=async(cmd,verb,id,handle)=>{
+    if(!awake) throw new Error('terminal suspended')
+    if(cmd==='agent' && verb==='list'){
+      return {agents:++probes===1?[]:[{orcaSessionId:'b',kind:'terminal',hostId:'local',worktreeId:'ws',paneKey:'new:3'}]}
+    }
+    if(verb==='list') return {terminals:[
+      {worktreeId:'ws',tabId:'p',leafId:'2',handle:'reused'},
+      {worktreeId:'ws',tabId:'new',leafId:'3',handle:'restored'}]}
+    switched.push(handle)
+    return {navigated:true}
+  }
+  assert.ok((await openSession({host},collect().get('b'),undefined,run)).exact)
+  assert.deepEqual(switched,['restored'])
+})
+
+test('rechecks a failed workspace open and never switches an ambiguous restored terminal',async()=>{
+  let attempts=0, switches=0
+  const host={call:async name=>name==='workspace.list'?
+    {workspaces:[{id:'ws',hostId:'local'}]}:{opened:++attempts===2}}
+  const place={orcaSessionId:'b',kind:'terminal',hostId:'local',worktreeId:'ws',paneKey:'p:2'}
+  const run=async(cmd,verb)=>{
+    if(cmd==='agent') return {agents:[place,place]}
+    if(verb==='switch') switches++
+    return {terminals:attempts?[{worktreeId:'ws',tabId:'p',leafId:'2',handle:'unverified'}]:[]}
+  }
+  assert.equal((await openSession({host},collect().get('b'),undefined,run)).exact,false)
+  assert.equal(attempts,2)
+  assert.equal(switches,0)
+})
+
+test('a disconnected but non-orphaned handle needs a workspace wake before any switch',async()=>{
+  let awake=false
+  const switched=[]
+  const host={call:async name=>{
+    if(name==='workspace.list') return {workspaces:[{id:'ws',hostId:'local'}]}
+    awake=true
+    return {opened:true}
+  }}
+  const run=async(cmd,verb,flag,handle)=>{
+    if(cmd==='agent') return {agents:[{orcaSessionId:'b',kind:'terminal',hostId:'local',worktreeId:'ws',paneKey:'p:2'}]}
+    if(verb==='list') return {terminals:[{worktreeId:'ws',tabId:'p',leafId:'2',executionHostId:'local',
+      handle:awake?'new':'old',connected:awake,orphaned:false}]}
+    switched.push(handle)
+    return {navigated:true}
+  }
+  assert.ok((await openSession({host},collect().get('b'),undefined,run)).exact)
+  assert.deepEqual(switched,['new'])
+})
+
+test('a cancelled restore cannot focus a terminal or open another workspace',async()=>{
+  const controller=new AbortController()
+  let calls=0
+  const host={call:async name=>{
+    calls++
+    if(name==='workspace.list') return {workspaces:[{id:'ws',hostId:'local'}]}
+    controller.abort()
+    return {opened:false}
+  }}
+  await assert.rejects(openSession({host},item(),controller.signal))
+  assert.equal(calls,2)
+})

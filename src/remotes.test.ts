@@ -113,10 +113,11 @@ test('remote jumps open the paired workspace on this desktop via public host API
   assert.deepEqual(f.opens,['ws','ws'])
   f.options.opened=false
   await assert.rejects(f.action(term,'open'))
+  assert.deepEqual(f.opens,['ws','ws','ws','ws']) // One retry on the same paired workspace.
   f.host.grantedCapabilities=f.host.grantedCapabilities.filter(x=>x!=='workspace:write')
   f.options.opened=true
   await assert.rejects(f.action(chat,'open'))
-  assert.equal(f.opens.length,3)
+  assert.equal(f.opens.length,4)
   assert.ok(!f.calls.some(c=>c[2]==='switch'||c[2]==='activate'||c[2]==='send'))
 })
 

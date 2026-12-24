@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { validId } from '../skill/task-tracker/scripts/tasks.mjs'
 import { inventory } from './model.mjs'
+import { openWorkspace } from './navigation.mjs'
 
 const storeKey='remote-sources-v1'
 export const sourceOf=id=>/^[a-f0-9]{24}_remote_([a-f0-9]{20})$/.exec(id)?.[1]
@@ -128,13 +129,6 @@ export async function openRemote(orca,s,signal,current=()=>true) {
   } else if (s.kind!=='terminal' || !s.key.includes(':')) throw unavailable()
   const expected=new Set(['runtime:'+encodeURIComponent(id),'runtime:'+id])
   try {
-    const {workspaces}=await orca.host.call('workspace.list',{},{signal})
-    const remote=(Array.isArray(workspaces)?workspaces:[]).filter(w=>expected.has(w.hostId))
-    let matches=remote.filter(w=>w.id===s.worktreeId || (s.selector && w.id===s.selector))
-    if (!matches.length && s.path) matches=remote.filter(w=>w.path===s.path)
-    if (matches.length!==1 || !allowed()) throw unavailable()
-    const {opened}=await orca.host.call('workspace.open',{workspaceId:matches[0].id},{signal})
-    if (!opened) throw unavailable()
-    return {exact:false,message:'탭 선택을 확인하지 못했어요. 워크스페이스에서 세션을 선택해 주세요.'}
+    return await openWorkspace(orca,s,signal,host=>expected.has(host),allowed)
   } catch {throw new Error('워크스페이스를 열지 못했습니다.')}
 }

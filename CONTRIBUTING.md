@@ -28,6 +28,21 @@ The tests check the tracked file list, exercise first-run setup in an isolated h
 
 To try the latest code in Orca, use `orca plugin dev load .` and review the permission prompt. Use `orca plugin dev unload .` when finished. A development copy can read and change your real tasks. Keep only one copy active on a host and back up the task directory before switching.
 
+## Refresh the gallery
+
+The first four gallery images are full Orca window captures. Keep the project list on the left, a native agent chat in the center and Session Tracker in the right sidebar. Use an isolated test profile with fictional repositories and scripted conversations. Match the active conversation to a visible card. Check for machine names, personal file paths, notifications and real session content before copying a capture into `assets/`.
+
+Run `node tools/release-art.mjs --prepare <new-directory>` to create a read-only gallery copy of the panel with sample data. It has the same plugin ID as the real board and requests no host capabilities. Load it only in the test profile. A 1440 × 900 window with a 478 px right sidebar matches the current captures. Save the whole window with `orca plugin shot local.session-kanban --window --out <file.png>` in that profile.
+
+| Image | Scene |
+| --- | --- |
+| `sidebar.png` | Light Kanban, Review tab beside a chat about preventing duplicate charges |
+| `list.png` | The same chat in dark mode, with the compact list on the right and Done collapsed |
+| `compact.png` | Chat about product search with its three child sessions expanded in the dark sidebar |
+| `history.png` | Chat comparing PDF receipts in three currencies beside the two completion reports in light mode |
+
+`npm run art` uses the checked-in `list.png` for the cover and renders the icon and wide board offline. It preserves the four desktop captures.
+
 ## Publish a version
 
 1. Update the version in `orca-plugin.json` and the release notes in `CHANGELOG.md`. If the listing needs new images, run `npm run art` and inspect the results in `assets/`.

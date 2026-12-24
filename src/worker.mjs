@@ -6,10 +6,10 @@ import { remoteSources, sourceOf, openRemote } from './remotes.mjs'
 import { configRoot, currentPath, defaultPath } from '../skill/task-tracker/scripts/location.mjs'
 import { changeStorage, browseFolder } from './storage.mjs'
 import { defaults, linkSessions, locked, policy, readLinks, readIndex, saveIndex, removeTasks, recordCompletion, readArchives, changeArchive } from '../skill/task-tracker/scripts/registry.mjs'
-import { inventory, applyEvent, groupCards, activityFor } from './model.mjs'
+import { inventory, applyEvent, groupCards, activityFor, worktreeKey } from './model.mjs'
 import { batch, choicesFor, getPreferences, observe } from './registration.mjs'
 import { openSession } from './navigation.mjs'
-import { enrichSessions, bindTerminals, interrupt } from './session-info.mjs'
+import { enrichSessions, bindTerminals, interrupt, savedWorkspaces } from './session-info.mjs'
 import { projectIconCache, readProjectIcons } from './project-icons.mjs'
 import { createBackgroundMonitor } from './background-work.mjs'
 import { boardLocale } from './locales.mjs'
@@ -23,7 +23,8 @@ export default function activate(orca) { stop = start(orca) }
 export function deactivate() { stop?.() }
 
 export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, storageRoot=configRoot, dir = currentPath(storageRoot), navigate = openSession, infer,
-  enrich = enrichSessions, stopTurn = interrupt, monitor = createBackgroundMonitor(), ask, setup=createSetup() } = {}) {
+  enrich = enrichSessions, stopTurn = interrupt, monitor = createBackgroundMonitor(), ask, setup=createSetup(),
+  lookupWorkspaces=savedWorkspaces } = {}) {
   let sessions = new Map(), worktrees=[], lastSync = 0, pending, watcher, stopped = false, revision = 0
   let preferences, timer, settingsTimer, saving = false
   // This worker is the only writer of the panel's private keys. Cache even
@@ -48,19 +49,37 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
   const profileKey='project-profiles-v1'
   const profileState=async()=>await store.get(profileKey) || profiles.initial()
   const visibleTrees=()=>worktrees.filter(t=>!preferences?.excludeBots || !t.bot)
-  // Retain the last verified project of a tracked session when a tab closes.
-  // A matching display name is insufficient to establish project identity.
-  async function savedProjects(tasks) {
-    const last=new Map(await store.get('task-project-keys-v1') || [])
+  // Store opaque keys only. Display names can collide and raw workspace IDs can contain paths.
+  const treeStore='task-worktree-keys-v1'
+  const legacyKeys=new Map()
+  const savedProjects=tasks=>remember(tasks,'task-project-keys-v1','projectKey')
+  async function remember(tasks,storageKey,field) {
+    const last=new Map(await store.get(storageKey) || [])
+    if (storageKey===treeStore) {
+      // Older installations only saved the project. Query local metadata once
+      // per missing session and never infer a location from its displayed name.
+      const missing=tasks.map(t=>t.id).filter(id=>!sourceOf(id) && !sessions.has(id) && !last.has(id) && !legacyKeys.has(id))
+      if (missing.length) {
+        const saved=lookupWorkspaces(missing)
+        for (const id of missing) legacyKeys.set(id,saved.has(id)?worktreeKey(saved.get(id)):null)
+      }
+    }
     const keys=new Map()
     for (const task of tasks) {
+      if (field==='worktreeKey' && sourceOf(task.id)) continue
       const live=sessions.get(task.id)
-      const key=live?.key ? live.projectKey : last.get(task.id)
+      const key=live?.key ? live[field] : last.get(task.id) || (storageKey===treeStore && legacyKeys.get(task.id))
       if (key) keys.set(task.id,key)
     }
     if (keys.size!==last.size || [...keys].some(([id,key])=>last.get(id)!==key))
-      await store.set('task-project-keys-v1',[...keys])
+      await store.set(storageKey,[...keys])
     return keys
+  }
+  function knownWorkspace(id,keys) {
+    const key=keys.get(id)
+    if (!key || sessions.has(id) || sourceOf(id)) return
+    const matches=localTrees.filter(t=>t.worktreeKey===key && !(preferences?.excludeBots && t.bot))
+    if (matches.length===1) return key
   }
   const available=()=>preferences?.excludeBots ? new Map([...sessions].filter(([,s])=>!s.bot)) : sessions
   const notify = () => {
@@ -176,6 +195,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
       if (!stopped) await history.track(sessions,preferences)
       lastSync = Date.now()
       refreshError=false
+      retryAfter=0
     })()
     try {await pending} catch(e) {refreshError=true;retryAfter=Date.now()+5000;throw e}
     finally {pending=undefined}
@@ -257,7 +277,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
       }
     })
     const state=await profileState()
-    const projectKeys=await savedProjects(all)
+    const [projectKeys,treeKeys]=await Promise.all([savedProjects(all),remember(all,treeStore,'worktreeKey')])
     const scope=profiles.allowed(state)
     let scoped=tasks, scopedLinks=links
     const hiddenChildren=new Map()
@@ -274,6 +294,7 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
       }
     }
     for (const row of cards) for (const c of [row,...(row.children||[])]) {
+      if (!c.canOpen && knownWorkspace(c.id,treeKeys)) c.canOpenWorkspace=true
       if(index.bots.has(c.id)) c.bot=true
       if(c.lane==='complete') c.report=history.report(c.id)
     }
@@ -470,20 +491,27 @@ export function start(orca, { run = cli, remoteRun = run===cli ? cliAt : null, s
       if (source && (!remotes.visible(id) || action==='stop')) throw new Error('지원하지 않는 작업입니다.')
       if (source && (filing || action==='open')) await remotes.refresh(source)
       if (filing && pending) await pending
-      if (filing || (!source && action === 'open' && (pending || Date.now()-lastSync>5000))) await sync(true)
+      if (filing) await sync(true)
       const current = async () => {
         const task = (await readTasks(dir)).tasks.find(t => t.id === id)
         if (!task || task.version !== version) throw new Error('업무가 바뀌었어요. 새로고침해 주세요.')
         return task
       }
       if (action === 'open') {
+        // A stale inventory must not block the host's independent workspace lookup.
+        if (!source && !refreshError && !pending && Date.now()-lastSync>5000)
+          sync(true).then(notify,notify)
         await current()
         if (source) {
           const item=sessions.get(id)
           return openRemote(orca,item,signal,()=>!stopped && remotes.visible(id) &&
             sessions.get(id)?.key===item?.key && sessions.get(id)?.worktreeId===item?.worktreeId)
         }
-        return navigate(orca, sessions.get(id), signal)
+        const item=sessions.get(id)
+        if (item?.key && !refreshError && !pending) return navigate(orca,item,signal,run)
+        const key=item?.key ? item.worktreeKey : knownWorkspace(id,new Map(await store.get(treeStore) || []))
+        if (!key) throw new Error('이 세션을 하나로 특정할 수 없습니다.')
+        return navigate(orca,{id,workspaceOnly:key,kind:item?.kind},signal,run)
       }
       if (action==='stop') {
         if (stopping.has(id)) throw new Error('이미 중단을 요청하고 있어요.')

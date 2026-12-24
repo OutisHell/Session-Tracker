@@ -53,7 +53,14 @@ option { background:var(--card); color:var(--ink) }
 #tabs button { flex:1 1 0; padding:6px 0; font-size:12px; white-space:normal; text-wrap:balance; color:var(--muted); border-bottom:2px solid transparent; border-radius:0 }
 #tabs button.active { border-color:var(--tone); color:var(--tone) }
 #tabs button.drag-hover { color:var(--tone); background:var(--hover) }
-#warning { margin:0 18px 10px; padding:9px; font-size:12px; color:var(--amber); background:color-mix(in srgb,var(--amber) 8%,var(--bg)); border-radius:7px }
+#warning { display:flex; align-items:center; gap:8px; margin:0 12px 10px; padding:9px; font-size:12px; color:var(--amber); background:color-mix(in srgb,var(--amber) 8%,var(--bg)); border-radius:7px }
+#warning-text { min-width:0; overflow-wrap:anywhere }
+#retry-sync { color:inherit; background:var(--card); border:1px solid color-mix(in srgb,currentColor 35%,transparent); padding:5px 8px }
+#retry-sync:hover { border-color:currentColor }
+@media (prefers-reduced-motion:no-preference) {
+  #retry-sync:disabled svg { animation:retry-spin .9s linear infinite }
+  @keyframes retry-spin { to { transform:rotate(1turn) } }
+}
 main { flex:1; min-height:0; display:flex; gap:15px; padding:0 26px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:thin }
 .lane { min-width:0; flex:1; border-radius:12px; background:var(--subtle); display:flex; flex-direction:column; scroll-snap-align:center; border:1px solid color-mix(in srgb,var(--border) 60%,transparent) }
 .waiting { --tone:var(--amber) }

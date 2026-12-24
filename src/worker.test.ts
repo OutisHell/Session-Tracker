@@ -5,6 +5,78 @@ import { tmpdir } from 'node:os'
 import { start } from './worker.mjs'
 import { register, readTasks } from '../skill/task-tracker/scripts/tasks.mjs'
 import { readIndex } from '../skill/task-tracker/scripts/registry.mjs'
+import { createRequire } from 'node:module'
+import { savedWorkspaces } from './session-info.mjs'
+
+test('pre-upgrade cards can recover a unique local workspace from Orca metadata only',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'board-legacy-location-'))
+  const {DatabaseSync}=createRequire(import.meta.url)('node:sqlite')
+  const db=new DatabaseSync(join(dir,'agent-session-domain.db'))
+  db.exec('CREATE TABLE agent_session_records(session_id TEXT,record_json TEXT)')
+  const insert=db.prepare('INSERT INTO agent_session_records VALUES(?,?)')
+  for (const [id,workspaceId,executionHostId] of [
+    ['known','private/old','local'],['remote','private/old','runtime:other'],
+    ['gone','private/deleted','local'],['multiple','private/old','local'],['multiple','private/other','local']
+  ]) insert.run(id,JSON.stringify({location:{executionHostId,workspaceId}}))
+  db.close()
+  const methods=new Map(),storage=new Map()
+  const host={events:{on(){}},panels:{handle:(k,f)=>methods.set(k,f),post(){}},
+    storage:{get:k=>storage.get(k),set:(k,v)=>storage.set(k,v),delete:k=>storage.delete(k)}}
+  const run=async()=>({worktrees:[{hostId:'local',worktreeId:'private/old',displayName:'dev',agents:[]}]})
+  let probes=0
+  for (const id of ['known','remote','gone','multiple','no-history'])
+    await register({id,workspace:'dev'},'Stored task',dir)
+  const off=start(host,{dir,run,enrich:()=>{},lookupWorkspaces:ids=>{probes++;return savedWorkspaces(ids,dir)}})
+  try {
+    for (let i=0;i<2;i++) {
+      const {cards}=await methods.get('board.view')({force:true})
+      assert.deepEqual(cards.filter(c=>c.canOpenWorkspace).map(c=>c.id),['known'])
+      assert.equal(JSON.stringify([cards,...storage]).includes('private/'),false)
+    }
+    assert.equal(probes,1)
+  } finally {off();await rm(dir,{recursive:true,force:true})}
+})
+
+test('a stale board can open only the last verified local workspace while the session is absent',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'board-wake-'))
+  const methods=new Map(), storage=new Map(), opened=[]
+  const tree={hostId:'local',worktreeId:'private/path/sleeping',repoId:'project',displayName:'dev',
+    agents:[{orcaSessionId:'old',paneKey:'structured-agent-session-old:1',state:'done'}]}
+  let failed=false, worktrees=[tree]
+  const host={events:{on(){}},panels:{handle:(k,f)=>methods.set(k,f),post(){}},
+    storage:{get:k=>storage.get(k),set:(k,v)=>storage.set(k,v),delete:k=>storage.delete(k)},
+    host:{call:async(name,args)=>{
+      if(name==='workspace.list') return {workspaces:[{id:tree.worktreeId,hostId:'local'},{id:'other',hostId:'local'}]}
+      opened.push(args.workspaceId)
+      return {opened:true}
+    }}}
+  const boot=()=>start(host,{dir,run:async cmd=>{
+    if(failed || cmd!=='worktree') throw new Error('offline')
+    return {worktrees}
+  },enrich:()=>{}})
+  let off=boot()
+  const view=()=>methods.get('board.view')({force:true})
+  try {
+    await view()
+    const task=await register({id:'old'},'Reopen workspace',dir)
+    const open=()=>methods.get('board.action')({...task,action:'open'})
+    assert.ok((await view()).cards[0].canOpen)
+    failed=true
+    assert.ok((await view()).warning)
+    assert.equal((await open()).exact,false)
+    failed=false
+    tree.agents=[]
+    off();off=boot()
+    const card=(await view()).cards[0]
+    assert.ok(card.canOpenWorkspace && !card.canOpen)
+    assert.ok(!JSON.stringify([...storage]).includes('private/path'))
+    assert.equal((await open()).exact,false)
+    worktrees=[{...tree,worktreeId:'other'}]
+    assert.ok(!(await view()).cards[0].canOpenWorkspace)
+    await assert.rejects(open())
+    assert.deepEqual(opened,[tree.worktreeId,tree.worktreeId])
+  } finally {off();await rm(dir,{recursive:true,force:true})}
+})
 
 test('hold is distinct from completion, follows an edited group and yields to live work',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'board-hold-'))

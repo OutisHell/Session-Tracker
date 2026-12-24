@@ -73,16 +73,30 @@ export function enrichSessions(sessions, {profile=process.env.ORCA_USER_DATA_PAT
 
 // A previously saved card can outlive its chat tab. Match it to Orca's workspace
 // identifier, never to a project name such as "Bots".
-export function savedBotIds(ids,worktrees,profile=process.env.ORCA_USER_DATA_PATH) {
-  const botWorkspaces=new Set(worktrees.filter(w=>w.hostId==='local' && (w.bot||w.botHome)).map(w=>w.worktreeId))
-  if (!ids.length || !botWorkspaces.size || !profile) return []
+export function savedWorkspaces(ids,profile=process.env.ORCA_USER_DATA_PATH) {
+  const matches=new Map()
+  if (!ids.length || !profile) return matches
   let db
   try {
     db=readOnly(join(profile,'agent-session-domain.db'))
+    if (!db) return matches
     const q=db.prepare(`SELECT json_extract(record_json,'$.location.workspaceId') AS workspace
-      FROM agent_session_records WHERE session_id=? AND json_extract(record_json,'$.location.executionHostId')='local'`)
-    return ids.filter(id=>botWorkspaces.has(q.get(id)?.workspace))
-  } catch { return [] } finally { db?.close() }
+      FROM agent_session_records WHERE session_id=? AND json_extract(record_json,'$.location.executionHostId')='local' LIMIT 2`)
+    for (const id of ids) {
+      const rows=q.all(id)
+      if (rows.length===1 && typeof rows[0].workspace==='string' && rows[0].workspace)
+        matches.set(id,rows[0].workspace)
+    }
+  } catch { /* This Orca version may not expose local session metadata. */ }
+  finally { db?.close() }
+  return matches
+}
+
+export function savedBotIds(ids,worktrees,profile=process.env.ORCA_USER_DATA_PATH) {
+  const botWorkspaces=new Set(worktrees.filter(w=>w.hostId==='local' && (w.bot||w.botHome)).map(w=>w.worktreeId))
+  if (!botWorkspaces.size) return []
+  const saved=savedWorkspaces(ids,profile)
+  return ids.filter(id=>botWorkspaces.has(saved.get(id)))
 }
 
 export function terminalFor(item,terminals) {

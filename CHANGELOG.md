@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.3
+
+- Added a Refresh button to connection warnings so the last visible cards stay on screen while you retry.
+- Session Tracker retries once if Orca cannot open a workspace on the first attempt. For sleeping local terminals, it looks for the same session again after the workspace wakes.
+- A folder button on disconnected cards opens the last verified local workspace when it is still available.
+- Updated the gallery to show the full Orca window with example AI conversations and their matching tasks in the right sidebar.
+
 ## 0.1.2
 
 - Fixed an empty project picker when a local or remote session had no model or reasoning effort information. Manual registration, bulk registration and grouping now keep the rest of the list available.

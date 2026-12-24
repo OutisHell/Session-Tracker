@@ -5,6 +5,41 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
+test('connection warnings keep cached cards and offer a forced retry in a narrow sidebar',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+  try {
+    const page=await browser.newPage({viewport:{width:300,height:650}})
+    page.setDefaultTimeout(2500)
+    await page.goto(new URL('../preview.html',import.meta.url).href)
+    await page.locator('.card').first().waitFor()
+    const count=await page.locator('.card').count()
+    await page.evaluate(()=>{
+      const request=window.orca.plugin.request
+      window.attempts=0
+      window.orca.plugin.request=async(name,input)=>{
+        const data=await request(name,input)
+        if(name==='board.view'){
+          if(input.force) window.attempts++
+          if(window.attempts===2) throw new Error('연결 확인 필요')
+          if(window.attempts<3) data.warning='오르카에 연결하지 못해 마지막 상태를 표시합니다. 새로고침해 주세요.'
+        }
+        return data
+      }
+    })
+    await page.locator('#refresh').click()
+    const retry=page.locator('#retry-sync')
+    await retry.waitFor()
+    assert.equal(await retry.innerText(),'새로고침')
+    assert.ok(await page.locator('#warning').evaluate(e=>e.scrollWidth<=e.clientWidth))
+    await retry.click()
+    await page.locator('#warning-text').filter({hasText:'연결 확인 필요'}).waitFor()
+    assert.equal(await page.locator('.card').count(),count)
+    await retry.click()
+    await page.locator('#warning').waitFor({state:'hidden'})
+    assert.equal(await page.evaluate(()=>window.attempts),3)
+  } finally {await browser.close()}
+})
+
 test('welcome previews all languages before consent and discards unsaved changes',async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
   try {

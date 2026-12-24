@@ -2,9 +2,9 @@
 
 [한국어 안내](README.ko.md) · [Privacy & permissions](PRIVACY.md) · [Release notes](CHANGELOG.md) · [License](LICENSE)
 
-See which Orca sessions are working, waiting for you, on hold or done. Follow tasks across workspaces, open a session from its card, and keep a local timeline when a task leaves the board.
+Track agent sessions across workspaces from the Orca sidebar. See which tasks need a reply and which are still running while you chat with an agent.
 
-![Session Tracker showing example work across four projects](assets/board.png)
+![Orca with projects on the left, a conversation about payment retries in the center and the matching task under Review in the right sidebar](assets/sidebar.png)
 
 ## Start in a minute
 
@@ -21,9 +21,11 @@ Requires **Orca desktop 1.4.300 or newer**. The board runs in a trusted Node wor
 - Choose Kanban or list, then toggle compact mode independently. On a narrow sidebar, switch lanes with the tabs. Collapse groups in the list.
 - Drag a card onto another to group related work. Drag a child back to the detach area to separate it. Pin important tasks and keep personal and work projects in different profiles.
 - **Remove from board** stops tracking and archives the card, including its reports. The original Orca session continues. Unselected children become independent cards. Use the sparkles button to browse the archive, restore a card, or confirm permanent deletion.
-- Enable paired servers individually in Board settings. A cloud marks a remote card. Local terminal cards can focus their terminal tab and interrupt a confirmed running terminal job with confirmation. Local chats and paired remote cards open at the workspace level via Orca's public Host API.
+- If Orca is unavailable, use **Refresh** in the warning to retry without losing the last visible cards.
+- Open a sleeping local terminal from its card. The board opens the workspace and looks for the same session again. A folder icon on a disconnected card opens its last verified local workspace when available. Only a connected local terminal can be interrupted, after confirmation.
+- Enable paired servers individually in Board settings. A cloud marks a remote card. Local chats and paired remote cards open at the workspace level via Orca's public Host API.
 
-![Compact list in dark mode](assets/compact.png)
+![A chat about product search alongside three related sessions in the compact sidebar](assets/compact.png)
 
 ## Optional Codex tools
 
@@ -52,7 +54,7 @@ The repository root is both the source tree and the installable plugin. See [Dev
 
 From this repository's root, run `orca plugin validate .`, `orca plugin check .` and `orca plugin test .`. To try a local copy use `orca plugin dev load .` and review Orca's permission prompt. Unload it with `orca plugin dev unload .`. No build step or dependency download is required for the plugin. See [Orca's author guide](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-authoring.md).
 
-The interface supports English, Korean, Japanese, Simplified Chinese, Spanish, Brazilian Portuguese, Russian and Arabic. Screenshots use fictional workspaces. Session Tracker is an independent community plugin.
+The interface supports English, Korean, Japanese, Simplified Chinese, Spanish, Brazilian Portuguese, Russian and Arabic. Screenshots use fictional projects, tasks and conversations. Session Tracker is an independent community plugin.
 
 ## Credits
 

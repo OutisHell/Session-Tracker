@@ -38,7 +38,10 @@
       <button id="exit-select">취소</button>
     </div>
   </header>
-  <div id="warning" role="alert" hidden></div>
+  <div id="warning" hidden>
+    <span id="warning-text" role="alert"></span>
+    <button type="button" id="retry-sync"><i data-icon="refresh"></i>새로고침</button>
+  </div>
   <main id="board" aria-label="세션별 업무"><p class="loading">업무를 불러오는 중…</p></main>
   <footer><span id="sync" role="status">오르카에 연결 중</span><span id="shortcut">/ 검색</span></footer>
   <div id="detach-drop" hidden><i data-icon="detach"></i>여기에 놓아 독립 카드로 분리</div>

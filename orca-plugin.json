@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "session-kanban",
   "name": "Session Tracker",
-  "version": "0.1.2",
-  "description": "Track agent sessions across Orca workspaces. Group related tasks, spot replies that need attention and review a local history of work.",
+  "version": "0.1.3",
+  "description": "Track agent sessions in the Orca sidebar. Group tasks across workspaces, spot replies that need attention and review a local history of work.",
   "engines": {
     "orca": ">=1.4.300"
   },
@@ -188,23 +188,33 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Session Tracker with four lanes of agent tasks across multiple workspaces"
+    "alt": "Orca with projects on the left, an AI chat about payment retries in the center and Session Tracker highlighted in the right sidebar"
   },
   "screenshots": [
     {
-      "path": "assets/board.png",
-      "alt": "Tasks grouped by Review, Active, On hold and Done",
-      "caption": "Find sessions that need attention across projects."
+      "path": "assets/sidebar.png",
+      "alt": "Orca chat asking which payment button to use, with the matching task under Review in the right sidebar",
+      "caption": "See which sessions need a reply without leaving your conversation."
+    },
+    {
+      "path": "assets/list.png",
+      "alt": "Orca in dark mode with a compact task list beside a chat about payment retries",
+      "caption": "Follow work across projects and collapse finished tasks in the sidebar."
     },
     {
       "path": "assets/compact.png",
-      "alt": "Compact session list in dark mode",
-      "caption": "Switch to a compact list without losing the main actions."
+      "alt": "A chat about product search in Atlas with three related sessions expanded in the right sidebar",
+      "caption": "Expand a group to see which child sessions are running or waiting for you."
     },
     {
       "path": "assets/history.png",
-      "alt": "Timeline of a task with two completion reports",
-      "caption": "Review decisions and updates from each return to a task."
+      "alt": "An Orca chat comparing receipt totals in three currencies beside two completion reports for the same task",
+      "caption": "Compare completion reports with the conversation that led to each change."
+    },
+    {
+      "path": "assets/board.png",
+      "alt": "Full board with Review, Active, On hold and Done lanes side by side",
+      "caption": "Open the full board in an editor tab to see all four lanes at once."
     }
   ]
 }

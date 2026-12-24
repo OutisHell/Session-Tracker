@@ -496,7 +496,7 @@
       draggable(row,child,c)
       const link = button(child.title,'jump',child.title,()=>act(child,'open'),'child-link')
       if (projectIcons[child.repoId]) link.firstElementChild.replaceWith(projectTile(child))
-      link.disabled = !child.canOpen
+      link.disabled = !child.canOpen && !child.canOpenWorkspace
       const meta = sessionInfo(child,'mini')
       meta.prepend(el('span','child-state',message(child.reason)))
       const tools=el('div','child-actions')
@@ -535,7 +535,7 @@
     if (!selecting) meta.append(pinButton(c),button('','archive',t('보드에서 제거'),()=>confirmOperation([c]),'remove'))
     const open = () => act(c,'open')
     const title = button(c.title,null,c.title,open,'card-title')
-    title.disabled = !c.canOpen
+    title.disabled = !c.canOpen && !c.canOpenWorkspace
     if (selecting) { title.disabled=false; title.onclick=()=>meta.querySelector('input').click() }
     const heading=editableSummary(title,c)
     const info=sessionInfo(c,compact?'mini':'card')
@@ -556,8 +556,9 @@
       else actions.append(button(t('보류'),'hold',t('업무 보류'),()=>act(c,'hold'),'hold'))
       actions.append(button(t('완료'),'check',t('업무 완료'),() => act(c,'complete'),'finish'))
     }
-    const jump = button(t('이동'),'jump',t('세션으로 이동'),open,'jump')
-    jump.disabled = !c.canOpen
+    const jump = button(t('이동'),c.canOpenWorkspace?'folder':'jump',c.canOpenWorkspace?
+      [t('이동'),c.workspace || c.project].filter(Boolean).join(' · '):t('세션으로 이동'),open,'jump')
+    jump.disabled = !c.canOpen && !c.canOpenWorkspace
     actions.append(jump)
     if (compact) {
       const line=el('div','compact-head')
@@ -700,6 +701,7 @@
     if (loading) { again = true; forceAgain ||= force; return }
     loading = true
     $('refresh').disabled = true
+    $('retry-sync').disabled = force
     try {
       const catalog=management.catalogTicket()
       const result = await api.plugin.request('board.view',{ force, background:true, catalog:catalog!==null, knownLanguage:window.boardI18n.code || '' })
@@ -724,7 +726,7 @@
       management.refreshCatalog(catalog,result)
       records.update(result)
       timeline.update(result)
-      $('warning').textContent = message(result.warning)
+      $('warning-text').textContent = message(result.warning)
       $('warning').hidden = !result.warning
       $('sync').classList.toggle('warn',!!result.warning)
       $('sync').textContent = window.__sample ? t('미리보기 · 예시 데이터') : result.warning ? t('상태 확인 필요') : t('자동 동기화')
@@ -745,12 +747,13 @@
       }
     } catch (e) {
       $('warning').hidden = false
-      $('warning').textContent = message(e.message) || t('보드를 불러오지 못했습니다.')
+      $('warning-text').textContent = message(e.message) || t('보드를 불러오지 못했습니다.')
       $('sync').textContent = t('연결 확인 필요')
       $('sync').classList.add('warn')
       if (!signature) board.replaceChildren()
     } finally {
       $('refresh').disabled = false
+      $('retry-sync').disabled = false
       loading = false
       if (again) { const f = forceAgain; again = forceAgain = false; load(f) }
     }
@@ -823,7 +826,7 @@
   }
   $('search').oninput = filter
   $('project').onchange = filter
-  $('refresh').onclick = () => load(true)
+  $('refresh').onclick = $('retry-sync').onclick = () => load(true)
   for (const id of modes) $(id).onclick=()=>view(id)
   $('compact').onclick=()=>view(mode,!compact)
   document.addEventListener('keydown',e => {

@@ -61,6 +61,7 @@ export function activityFor(session) {
 
 // Orca's worktree IDs may contain local paths. Use opaque keys in the chooser.
 const pickerKey=value=>createHash('sha256').update(value).digest('hex').slice(0,24)
+export const worktreeKey=(id,namespace='')=>pickerKey(namespace+'tree:'+id)
 // Only keep display metadata, never a transcript, prompt, tool input or last reply.
 export function inventory(snapshot, worktrees = [], source = null) {
   if (!Array.isArray(snapshot?.worktrees) || snapshot.truncated) throw new Error('incomplete inventory')
@@ -74,7 +75,7 @@ export function inventory(snapshot, worktrees = [], source = null) {
       ...(source ? {remote:source.name} : {}),
       repoId:!source && validId(w.repoId) ? w.repoId : '',
       projectKey:pickerKey(namespace+(w.repoId ? 'project:'+w.repoId : 'folder:'+w.worktreeId)),
-      worktreeKey:pickerKey(namespace+'tree:'+w.worktreeId),
+      worktreeKey:worktreeKey(w.worktreeId,namespace),
       project:w.repo || w.displayName || '로컬 프로젝트',
       workspace:w.displayName || w.branch || '기본 워크트리',
       branch:w.branch || '', bot:!!(w.bot || w.botHome)
